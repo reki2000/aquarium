@@ -149,8 +149,7 @@ function sampleProfile(def: SpeciesDef, s: number) {
     const k3 = k2 * k;
     return (2 * k3 - 3 * k2 + 1) * p1[c] + (k3 - 2 * k2 + k) * h * m1 + (3 * k2 - 2 * k3) * p2[c] + (k3 - k2) * h * m2;
   };
-  // The photo the profile was fitted to shows an egg-carrying female; a normal animal is considerably slimmer,
-  // laterally compressed, and tapers steadily from the third abdominal segment.
+  // The reference photo shows an egg-carrying female. The slimmer trunk and tapering abdomen are set by eye.
   const top = at(1) - def.crouch;
   const bottom = at(2) - def.crouch;
   const taper = 1 - 0.1 * smooth(s, 0.45, 0.72);
@@ -354,7 +353,8 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   const R = def.legRadius * L;
   const bristle = (at: THREE.Vector3, dir: THREE.Vector3, len: number, bone: number) =>
     b.limb.tube((u) => at.clone().addScaledVector(dir, u * len), (u) => R * 0.13 * (1.05 - u), 1, 3, rigid(bone), 4);
-  // Coxae sit side by side on the sternum, in the hind half of the carapace (measured on the reference photo).
+  // Coxae sit side by side on the sternum, in the hind half of the carapace. Pairs 3-5 leave the shell at 0.83, 0.90
+  // and 0.98 of the carapace length in the reference photo; pairs 1-2 are hidden there and placed by eye.
   const hipS = [0.262, 0.293, 0.325, 0.362, 0.392];
   /** One podomere: slightly swollen at both articulations. uv.x runs 0..1 over each podomere. */
   const podomere = (a: THREE.Vector3, z: THREE.Vector3, r0: number, r1: number, skin: Skin, tag: number) =>
@@ -382,8 +382,8 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
         ? V(sx * (pair === 1 ? 0.026 : 0.048) * L, 0.004 * L, (PIVOT - (pair === 1 ? 0.165 : 0.185)) * L)
         : V(sx * [0.125, 0.155, 0.13][w] * L, 0, (PIVOT - [0.2, 0.335, 0.5][w]) * L);
       // Upper = coxa…merus, lower = carpus + propodus + dactylus. The main knee is the merus–carpus joint.
-      const upper = (claw ? [0.068, 0.082][pair - 1] : [0.158, 0.148, 0.15][w]) * L;
-      const lower = (claw ? [0.078, 0.105][pair - 1] : [0.158, 0.16, 0.178][w]) * L;
+      const upper = (claw ? [0.068, 0.082][pair - 1] : [0.175, 0.148, 0.15][w]) * L;
+      const lower = (claw ? [0.078, 0.105][pair - 1] : [0.15, 0.16, 0.178][w]) * L;
       const bend = claw ? V(sx * 0.6, 0.1, 0.8) : V(sx, 0.4, [0.5, 0.05, -0.45][w]);
       const k = knee(hip, tip, upper, lower, bend);
       const reach = tip.clone().sub(k);

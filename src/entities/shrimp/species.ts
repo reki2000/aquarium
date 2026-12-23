@@ -31,7 +31,7 @@ export interface SpeciesDef {
   legRadius: number;
   /** How far the profile is lowered towards the ground in the standing pose. */
   crouch: number;
-  /** Body depth relative to the profile, which describes an egg-carrying female. */
+  /** Body depth relative to the profile; an artistic choice, not a measurement. */
   slim: number;
   /** Share of females carrying eggs under the abdomen. */
   berried: number;
@@ -49,7 +49,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       [0.31, 0.283, 0.109, 0.06], [0.39, 0.276, 0.11, 0.058], [0.48, 0.287, 0.112, 0.057], [0.57, 0.291, 0.118, 0.054],
       [0.66, 0.273, 0.128, 0.047], [0.74, 0.236, 0.129, 0.038], [0.83, 0.186, 0.114, 0.028], [0.9, 0.145, 0.097, 0.021], [1, 0.09, 0.07, 0.012],
     ],
-    rostrumTip: 0, rostrumRise: 0.004, antenna: 0.95, antennule: 0.36, legRadius: 0.0058, crouch: 0.024, slim: 0.8, berried: 0.3, eggSize: 0.02,
+    rostrumTip: 0, rostrumRise: 0.004, antenna: 0.95, antennule: 0.36, legRadius: 0.0064, crouch: 0.024, slim: 0.8, berried: 0.3, eggSize: 0.02,
     behavior: { walk: 0.0075, swim: 0.05, odds: { walk: 0.42, graze: 0.34, rest: 0.06, groom: 0.09, swim: 0.09 }, pickRate: 2.6 },
   },
   // Nearly twice as long, straighter and slimmer; glassy. Restless, fast walker and strong swimmer.
