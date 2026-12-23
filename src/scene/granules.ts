@@ -5,6 +5,7 @@ import { createGranuleMaterial } from '../materials/hardscape';
 import type { Terrain } from '../sim/terrain';
 import { SimplexNoise, mulberry32 } from '../util/noise';
 import { onDetail } from './detail';
+import { gravelPath, split } from './layout';
 
 /** Pellets per chunk. Equal sizes let all chunks share one shader; above 1000 three.js uses instance attributes. */
 const CHUNK = 1024;
@@ -30,29 +31,23 @@ function pelletGeometry(detail: number, noise: SimplexNoise) {
   return geo;
 }
 
-/** Cut into compact groups by halving along the longer side, each of CHUNK pellets except the last. */
-function split(all: THREE.Matrix4[]): THREE.Matrix4[][] {
-  if (all.length <= CHUNK) return all.length ? [all] : [];
-  const extent = (i: number) => {
-    let [lo, hi] = [Infinity, -Infinity];
-    for (const m of all) [lo, hi] = [Math.min(lo, m.elements[i]), Math.max(hi, m.elements[i])];
-    return hi - lo;
-  };
-  const axis = extent(12) > extent(14) ? 12 : 14;
-  all.sort((a, b) => a.elements[axis] - b.elements[axis]);
-  const half = Math.ceil(all.length / CHUNK / 2) * CHUNK;
-  return [...split(all.slice(0, half)), ...split(all.slice(half))];
+interface Grain {
+  matrix: THREE.Matrix4;
+  /** 0 for soil, 1 for gravel. */
+  kind: number;
 }
 
 /** One mesh per level of detail, sharing the instance data; exactly one of them is visible at a time. */
-function createChunk(part: THREE.Matrix4[], levels: THREE.BufferGeometry[], material: THREE.Material, spacing: number, rand: () => number, side?: THREE.Vector3) {
+function createChunk(part: Grain[], levels: THREE.BufferGeometry[], material: THREE.Material, spacing: number, rand: () => number, side?: THREE.Vector3) {
   const bounds = new THREE.Box3();
   const at = new THREE.Vector3();
-  for (const m of part) bounds.expandByPoint(at.setFromMatrixPosition(m));
+  for (const { matrix } of part) bounds.expandByPoint(at.setFromMatrixPosition(matrix));
   const sphere = bounds.expandByScalar(spacing).getBoundingSphere(new THREE.Sphere());
   const matrix = new THREE.InstancedBufferAttribute(new Float32Array(CHUNK * 16), 16);
-  part.forEach((m, i) => m.toArray(matrix.array, i * 16));
+  part.forEach((g, i) => g.matrix.toArray(matrix.array, i * 16));
   const grain = new THREE.InstancedBufferAttribute(Float32Array.from({ length: CHUNK * 2 }, rand), 2);
+  // The material tells gravel from soil by the whole part of the first number.
+  part.forEach((g, i) => (grain.array[i * 2] = grain.array[i * 2] * 0.99 + g.kind));
   const meshes = levels.map((level) => {
     const geo = new THREE.BufferGeometry();
     for (const name of ['position', 'normal']) geo.setAttribute(name, level.attributes[name]);
@@ -76,21 +71,23 @@ function createChunk(part: THREE.Matrix4[], levels: THREE.BufferGeometry[], mate
 }
 
 /**
- * Baked aqua soil: individual fired-clay pellets packed over the slab and against the glass.
+ * Baked aqua soil, individual fired-clay pellets packed over the slab and against the glass, with a path of
+ * mixed river gravel between the planted areas.
  * `spacing` trades density for instance count.
  */
 export function createGranules(terrain: Terrain, spacing: number): THREE.Group {
   const rand = mulberry32(2024);
   const noise = new SimplexNoise(31);
-  let matrices: THREE.Matrix4[] = [];
+  let grains: Grain[] = [];
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const spin = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   /** The cap faces `out`, with a random spin and a slight tilt. */
-  const put = (x: number, y: number, z: number, r: number, out = up) => {
+  const put = (x: number, y: number, z: number, r: number, kind: number, out = up, flat = 1) => {
     q.setFromUnitVectors(up, out).multiply(spin.setFromEuler(e.set((rand() - 0.5) * 0.5, rand() * 6.3, (rand() - 0.5) * 0.5, 'XZY')));
-    matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(r * (0.9 + rand() * 0.25), r * (0.85 + rand() * 0.2), r * (0.9 + rand() * 0.3))));
+    const scale = new THREE.Vector3(r * (0.9 + rand() * 0.25), r * flat * (0.85 + rand() * 0.2), r * (0.9 + rand() * 0.3));
+    grains.push({ kind, matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, scale) });
   };
   const size = () => spacing * (0.44 + rand() * rand() * 0.3);
   const halfW = TANK.width / 2;
@@ -103,8 +100,19 @@ export function createGranules(terrain: Terrain, spacing: number): THREE.Group {
       const px = THREE.MathUtils.clamp(x + (rand() - 0.5) * spacing * 0.5, -halfW + r, halfW - r);
       const pz = THREE.MathUtils.clamp(z + (rand() - 0.5) * spacing * 0.5, -halfD + r, halfD - r);
       if (terrain.surface(px, pz) > terrain.height(px, pz) + 0.006) continue; // under a stone
-      put(px, terrain.height(px, pz) - r + (rand() - 0.45) * spacing * 0.3, pz, r);
+      // The border is mixed: some pellets stray into the gravel and the other way round.
+      const kind = gravelPath(px, pz) + (rand() - 0.5) * 0.014 > 0 ? 1 : 0;
+      put(px, terrain.height(px, pz) - r + (rand() - 0.45) * spacing * 0.3, pz, r, kind);
     }
+  }
+  // Larger pebbles half buried in the fine gravel, gathering along the edges of the path.
+  for (let i = 0; i < 2600; i++) {
+    const x = (rand() - 0.5) * 0.3;
+    const z = (rand() - 0.5) * (TANK.depth - 0.012);
+    const inside = gravelPath(x, z);
+    if (inside < -0.006 || rand() < Math.min(0.75, inside * 28) || terrain.surface(x, z) > terrain.height(x, z) + 0.002) continue;
+    const r = 0.0021 + rand() ** 3 * 0.0034;
+    put(x, terrain.height(x, z) - r * 0.45 + 0.0004, z, r, 1, up, 0.62);
   }
   const group = new THREE.Group();
   group.name = 'granules';
@@ -113,8 +121,8 @@ export function createGranules(terrain: Terrain, spacing: number): THREE.Group {
   const levels = [fine, fine - 1, Math.max(0, fine - 2)].map((detail) => pelletGeometry(detail, noise));
   /** Turn the pellets placed so far into chunks; `side` is the pane they are pressed against. */
   const flush = (side?: THREE.Vector3) => {
-    for (const part of split(matrices)) group.add(...createChunk(part, levels, material, spacing, rand, side));
-    matrices = [];
+    for (const part of split(grains, CHUNK)) group.add(...createChunk(part, levels, material, spacing, rand, side));
+    grains = [];
   };
   flush();
 
@@ -122,7 +130,13 @@ export function createGranules(terrain: Terrain, spacing: number): THREE.Group {
   const wall = (length: number, out: THREE.Vector3, at: (u: number) => [number, number]) => {
     for (let u = spacing / 2; u < length; u += spacing) {
       const [x, z] = at(u);
-      for (let y = terrain.height(x, z) - spacing; y > spacing * 0.3; y -= spacing * 0.62) put(x + (rand() - 0.5) * 0.0008, y + (rand() - 0.5) * spacing * 1.1, z + (rand() - 0.5) * 0.0008, spacing * (0.42 + rand() * 0.3), out);
+      const top = terrain.height(x, z);
+      // The gravel is a shallow layer on top of the soil.
+      const bed = Math.min(0.012, gravelPath(x, z) * 0.6);
+      for (let y = top - spacing; y > spacing * 0.3; y -= spacing * 0.62) {
+        const kind = top - y < bed + (rand() - 0.5) * 0.003 ? 1 : 0;
+        put(x + (rand() - 0.5) * 0.0008, y + (rand() - 0.5) * spacing * 1.1, z + (rand() - 0.5) * 0.0008, spacing * (0.42 + rand() * 0.3), kind, out);
+      }
     }
   };
   const addWall = (length: number, out: THREE.Vector3, at: (u: number) => [number, number]) => {

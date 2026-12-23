@@ -9,6 +9,7 @@ import { createTank } from './scene/tank';
 import { createHardscape } from './scene/hardscape';
 import { createPlants } from './scene/plants';
 import { setupLighting } from './scene/lighting';
+import { Cinema } from './scene/cinema';
 import { updateDetail } from './scene/detail';
 import { FramePacer } from './util/pacing';
 import { ShrimpColony } from './entities/shrimp/ShrimpColony';
@@ -79,8 +80,11 @@ async function main() {
 
   const terrain = new Terrain();
   scene.add(createTank());
-  scene.add(createHardscape(terrain, quality.granule));
-  scene.add(createPlants(terrain, quality.foliage));
+  const { group: hardscape, wood } = createHardscape(terrain, quality.granule);
+  scene.add(hardscape);
+  await loadingStage('Planting…');
+  const { group: plants, sights } = createPlants(terrain, wood, quality.foliage);
+  scene.add(plants);
   await loadingStage('Preparing the lighting…');
   const lighting = setupLighting(scene, renderer, quality);
   scene.add(createSuspendedMatter(quality.particles, terrain));
@@ -95,10 +99,17 @@ async function main() {
   const pipeline = params.get('post') === 'off' ? null : createPipeline(renderer, scene, camera, lighting.top, quality);
 
   // --- Camera modes -----------------------------------------------------------
-  const view = { mode: 'orbit' as 'orbit' | 'follow', follow: 0, autoFocus: true };
+  type Mode = 'cinema' | 'orbit' | 'follow';
+  const view = { mode: 'orbit' as Mode, follow: 0, autoFocus: true };
+  const cinema = new Cinema(terrain, colony, sights, document.getElementById('curtain')!);
+  const cinemaButton = document.getElementById('cinema') as HTMLButtonElement;
   const followOffset = new THREE.Vector3();
-  const setMode = (mode: 'orbit' | 'follow') => {
+  const setMode = (mode: Mode) => {
     view.mode = mode;
+    if (mode === 'cinema') cinema.start();
+    else cinema.stop();
+    cinemaButton.textContent = mode === 'cinema' ? '▶ Cinema on' : '▷ Cinema off';
+    cinemaButton.setAttribute('aria-pressed', String(mode === 'cinema'));
     if (mode === 'follow') {
       const s = colony.shrimp[view.follow % colony.shrimp.length];
       if (!s) return;
@@ -107,6 +118,11 @@ async function main() {
       camera.position.copy(s.object.position).add(new THREE.Vector3(0.012, 0.028, 0.085).multiplyScalar(k));
     }
   };
+
+  // ?camera=orbit starts with the manual camera; so do inspection (?freeze) and a preference for less motion.
+  const still = frozen || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setMode((params.get('camera') ?? (still ? 'orbit' : 'cinema')) === 'cinema' ? 'cinema' : 'orbit');
+  cinemaButton.addEventListener('click', () => setMode(view.mode === 'cinema' ? 'orbit' : 'cinema'));
 
   /** Follow the next individual of a species. */
   const watch = (id: SpeciesId) => {
@@ -123,7 +139,7 @@ async function main() {
   // --- Debug GUI ---------------------------------------------------------------
   const gui = new GUI({ title: 'Aqualium' });
   const camF = gui.addFolder('Camera');
-  camF.add(view, 'mode', ['orbit', 'follow']).listen().onChange(setMode);
+  camF.add(view, 'mode', ['cinema', 'orbit', 'follow']).listen().onChange(setMode);
   camF.add(view, 'autoFocus');
   camF.add(postParams.focusDistance, 'value', 0.02, 2).name('focus (m)').listen();
   camF.add(postParams.focalLength, 'value', 0.01, 1).name('focal range').listen();
@@ -160,7 +176,9 @@ async function main() {
   lightF.add(postParams.aoStrength, 'value', 0, 1).name('AO');
   const music = new Music(document.getElementById('music') as HTMLButtonElement);
   gui.addFolder('Sound').add(music, 'volume', 0, 1).name('music volume');
-  gui.open();
+  // The panel would cover part of the picture.
+  if (view.mode === 'cinema') gui.close();
+  else gui.open();
 
   const onResize = () => {
     camera.aspect = innerWidth / innerHeight;
@@ -174,6 +192,14 @@ async function main() {
   const ndc = new THREE.Vector3();
   const seen = new THREE.Vector3();
   renderer.domElement.addEventListener('pointerdown', (e) => down.set(e.clientX, e.clientY));
+  // Dragging or zooming takes over from the cinema camera, right where it is.
+  const takeOver = () => {
+    if (view.mode === 'cinema') setMode('orbit');
+  };
+  renderer.domElement.addEventListener('wheel', takeOver, { passive: true });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (e.buttons && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) takeOver();
+  });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 5) return;
     let best = 0.04;
@@ -197,7 +223,7 @@ async function main() {
   let frames = 0;
   let fpsTime = 0;
   const debug = { frames: 0, ready: false };
-  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, music, renderer, scene, waterParams, postParams, colony, terrain, camera, controls, setMode, watch, view };
+  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, music, renderer, scene, waterParams, postParams, colony, terrain, camera, controls, cinema, setMode, watch, view };
 
   const renderCaustics = createCaustics(renderer, quality.causticSize);
   // ?adaptive=off keeps the full resolution however slow the device is (screenshots, measurements).
@@ -213,7 +239,8 @@ async function main() {
 
   await loadingStage('Rendering the first frame…');
   colony.update(0);
-  controls.update(0);
+  if (view.mode === 'cinema') cinema.update(0, camera, controls.target);
+  else controls.update(0);
   updateFocus(camera, controls.target, view.autoFocus);
   refresh(true);
   if (pipeline) pipeline.render();
@@ -237,7 +264,8 @@ async function main() {
         camera.position.copy(controls.target).add(followOffset);
       }
     }
-    controls.update(dt);
+    if (view.mode === 'cinema') cinema.update(Math.min(elapsed, 0.25), camera, controls.target);
+    else controls.update(dt);
     updateFocus(camera, controls.target, view.autoFocus);
 
     refresh(false);

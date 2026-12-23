@@ -22,7 +22,7 @@
 | Water color and turbidity | Beer–Lambert attenuation and scattering based on the camera ray's distance through the water box (`scene.fogNode`) | `src/materials/water.ts` |
 | Caustics | Procedural TSL caustics on the top SpotLight's `colorNode`, with small RGB offsets for dispersion and shadows | `src/materials/water.ts`, `src/scene/lighting.ts` |
 | Glass and water surface | Reflection overlays with additive light and slight attenuation, without transmission passes; green glass edges | `src/materials/water.ts`, `src/scene/tank.ts` |
-| Soil, rocks and driftwood | Instanced soil pellets, procedural TSL materials and geometry | `src/materials/hardscape.ts`, `src/scene/hardscape.ts` |
+| Soil, gravel, rocks and driftwood | Instanced soil pellets and gravel, procedural TSL materials and geometry | `src/materials/hardscape.ts`, `src/scene/hardscape.ts` |
 | Plants | Instanced leaves with translucent lighting and shader sway | `src/scene/plants.ts` |
 | Suspended matter | Instanced sprites (dust, flakes, bubbles) drifting with TSL, defocused per sprite | `src/entities/particles.ts` |
 | Light shafts and refraction | Screen-space passes: shadowed ray march; Snell's law matched with a smoothed distance map. The shimmer is exaggerated for effect | `src/post/underwater.ts` |
@@ -36,7 +36,7 @@
 | 0 | Foundation: Vite, TypeScript, three.js WebGPU, GUI, quality tiers and screenshot verification | Complete |
 | 1 | Tank and lighting: glass, underwater attenuation, water surface, caustics and post-processing | First version complete |
 | 2 | Layout: soil, rocks and driftwood | First procedural version complete |
-| 3 | Plants: Vallisneria, hairgrass and willow moss with swaying shaders | First version complete |
+| 3 | Plants: Vallisneria, Rotala, Cryptocoryne, Anubias, hairgrass and willow moss with swaying shaders | First version complete |
 | 4 | Shrimp appearance | Three species complete; optional GLB replacement for the cherry shrimp |
 | 5 | Rig and animation: foot contact and walking on rocks | Complete; walking along driftwood remains pending |
 | 6 | Behavior: food maps, molts and colony density | Basic state machine implemented |

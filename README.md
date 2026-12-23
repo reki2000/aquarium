@@ -27,7 +27,8 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 - **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), and Snell refraction at the glass and the rippled surface. Seen from below, the surface mirrors the tank beyond the critical angle.
 - **Light shafts** — beams scattered by the water, ray-marched against the lamp's shadow map so plants, wood and rocks cut into them.
 - **Suspended matter** — drifting dust and flakes that light up inside the beams, plus rising oxygen bubbles. Specks off the focal plane widen into lens bokeh.
-- **Hardscape and plants** — individually instanced soil pellets, stones, driftwood, Vallisneria, hairgrass and willow moss, all procedural.
+- **Planted aquascape** — five plant species (Vallisneria, Rotala, Cryptocoryne, Anubias on the wood, and a hairgrass lawn), cushions of willow moss, branching driftwood, stones, and a path of mixed river gravel through individually instanced soil pellets, all procedural.
+- **Cinema mode** — the app opens with a slow camera that drifts through ten scenes: the whole tank, the gravel path, plants and stones up close, and shrimp of each species. Drag or zoom to take over; the button at the bottom left switches it on and off.
 - **Shrimp anatomy** — overlapping abdominal plates, legs jointed from coxa to dactylus, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
 - **Shrimp motion** — feet stay planted until the body has moved on, claws pick at irregular intervals and carry food to the mouth, swimmerets beat in a metachronal wave, and antennae trail in the current. Shrimp walk in bursts, groom, climb stones, swim and escape backwards.
 - **Background music** — an endless ambient piece with pads, bell notes, murmuring water and bubbles, synthesized in the browser with Web Audio. It starts with the first click or key press; the button at the bottom left switches it off, and the choice is remembered.
@@ -69,6 +70,7 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 |---|---|---|
 | `quality` | `high` (default) / `medium` / `low` | Shadow resolution, AO, DOF, bloom, light shaft samples, particle count |
 | `adaptive` | `off` | Keep the full resolution. By default it is lowered in steps while the frame rate stays below about 40 fps |
+| `camera` | `cinema` (default) / `orbit` | Start with the cinema camera or the manual one. `freeze` and a system preference for reduced motion also start with the manual one |
 | `backend` | `webgl` | Force the WebGL2 backend |
 | `cherry`, `amano`, `bee` | number | Number of each species (defaults 9, 4, 8) |
 | `shrimp` | number | Total number, shared equally between the species |

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { gravelPath } from '../../scene/layout';
 import type { Terrain } from '../../sim/terrain';
 import { mulberry32 } from '../../util/noise';
 import { JointSet } from './joints';
@@ -116,6 +117,7 @@ export class ShrimpColony {
     for (let attempt = 0; attempt < 60; attempt++) {
       x = (rand() - 0.5) * 0.52;
       z = (rand() - 0.5) * 0.25;
+      if (gravelPath(x, z) < 0 && rand() < 0.6) continue;
       const free = this.shrimp.every((s) => Math.hypot(s.brain.x - x, s.brain.z - z) > (s.brain.length + length) * 0.5);
       if (free && this.terrain.clearance(x, z) > 0.012 && this.terrain.surfaceNormal(x, z).y > 0.8) break;
     }

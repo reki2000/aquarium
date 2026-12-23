@@ -106,6 +106,9 @@ export function refraction(color: any, depth: any, camera: THREE.PerspectiveCame
     return vec4(sum.div(16), 0, 0, 1);
   })(), null, null, { resolutionScale: 1 / 8, depthBuffer: false });
 
+  // Near the pane, rays can bend out of the picture. Mirroring it there avoids streaks of repeated border pixels.
+  const mirror = (at: any) => float(1).sub(abs(float(1).sub(abs(at)))).clamp(0.001, 0.999);
+
   const pass = Fn(() => {
     const origin = space.origin.toVar();
     const at = uv().toVar();
@@ -153,9 +156,9 @@ export function refraction(color: any, depth: any, camera: THREE.PerspectiveCame
         s.assign(dot(seen.sub(entry), inner));
       });
       s.assign(s.clamp(0, limit));
-      red.assign(space.toScreen(entry.add(bent(1.3315).add(waver).mul(s))));
-      at.assign(space.toScreen(entry.add(inner.add(waver).mul(s))));
-      blue.assign(space.toScreen(entry.add(bent(1.3355).add(waver).mul(s))));
+      red.assign(mirror(space.toScreen(entry.add(bent(1.3315).add(waver).mul(s)))));
+      at.assign(mirror(space.toScreen(entry.add(inner.add(waver).mul(s)))));
+      blue.assign(mirror(space.toScreen(entry.add(bent(1.3355).add(waver).mul(s)))));
     });
     seen.assign(space.toWorld(at, depth.sample(at).r));
     const mid = color.sample(at);
