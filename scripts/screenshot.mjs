@@ -25,15 +25,15 @@ page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 
 // SHOT_QUERY appends URL params to every shot, e.g. SHOT_QUERY='quality=low&backend=webgl'.
 // Headless rendering is slow, so keep the page from lowering its resolution.
-const q = `?adaptive=off${process.env.SHOT_QUERY ? `&${process.env.SHOT_QUERY}` : ''}`;
+const q = `?adaptive=off&camera=orbit${process.env.SHOT_QUERY ? `&${process.env.SHOT_QUERY}` : ''}`;
 const tag = process.env.SHOT_QUERY ? `-${process.env.SHOT_QUERY.replace(/[^a-z0-9]+/gi, '_')}` : '';
 /** Side-on close-up of one individual (use with freeze in SHOT_QUERY so it stays in frame). */
 const portrait = (species) => `(() => {
   const { colony, terrain, camera, controls } = window.__aqualium;
   const s = colony.shrimp.find((o) => o.species === '${species}');
-  for (const o of colony.shrimp) if (o !== s && Math.hypot(o.brain.x + 0.12, o.brain.z - 0.115) < 0.08) o.brain.x = 0.25;
+  for (const o of colony.shrimp) if (o !== s && Math.hypot(o.brain.x + 0.012, o.brain.z - 0.115) < 0.08) o.brain.x = 0.25;
   const b = s.brain;
-  Object.assign(b, { x: -0.12, z: 0.115, y: terrain.surface(-0.12, 0.115), heading: -1.45, activity: 'graze', timer: 99 });
+  Object.assign(b, { x: -0.012, z: 0.115, y: terrain.surface(-0.012, 0.115), heading: -1.45, activity: 'graze', timer: 99 });
   for (let i = 0; i < 60; i++) colony.update(1 / 60);
   const p = s.object.position.clone();
   p.y += b.length * 0.17;

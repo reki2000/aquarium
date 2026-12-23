@@ -1,3 +1,4 @@
+import { gravelPath } from '../../scene/layout';
 import type { Terrain } from '../../sim/terrain';
 import { clamp, smoothstep } from '../../util/noise';
 import type { SpeciesDef } from './species';
@@ -312,12 +313,18 @@ export class ShrimpBrain {
     if (activity === 'graze') this.target.x = this.heading;
   }
 
+  /** Open gravel and stones are easier to feed on than the lawn, so most ideas of going there are dropped. */
+  private avoids(x: number, z: number) {
+    return gravelPath(x, z) < 0 && this.terrain.surface(x, z) < this.terrain.height(x, z) + 0.002 && this.rand() < 0.75;
+  }
+
   private pickGroundTarget(spread: number) {
     for (let attempt = 0; attempt < 12; attempt++) {
       const a = this.heading + (this.rand() - 0.5) * 2 * spread * (0.4 + attempt / 12);
       const d = this.length * (1 + this.rand() * 4);
       const x = this.x + Math.sin(a) * d;
       const z = this.z + Math.cos(a) * d;
+      if (this.avoids(x, z)) continue;
       if (this.terrain.clearance(x, z) > 0.008 && this.terrain.surfaceNormal(x, z).y > 0.6) {
         this.target = { x, y: 0, z };
         return;
@@ -341,6 +348,7 @@ export class ShrimpBrain {
       const d = minDist + this.rand() * (maxDist - minDist);
       const x = this.x + Math.sin(a) * d;
       const z = this.z + Math.cos(a) * d;
+      if (this.avoids(x, z)) continue;
       if (this.terrain.clearance(x, z) > 0.008 && this.terrain.surfaceNormal(x, z).y > 0.8) {
         this.target = { x, y: this.terrain.surface(x, z), z };
         return;
