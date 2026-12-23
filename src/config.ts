@@ -23,12 +23,14 @@ export interface QualitySettings {
   dof: boolean;
   bloom: boolean;
   particles: number;
+  /** Spacing of the soil pellets (m). */
+  granule: number;
+  /** Share of the full number of leaves. */
+  foliage: number;
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  high: { pixelRatio: Math.min(window.devicePixelRatio, 2), shadowMapSize: 2048, ao: true, dof: true, bloom: true, particles: 1800 },
-  medium: { pixelRatio: 1, shadowMapSize: 1024, ao: true, dof: false, bloom: true, particles: 900 },
-  low: { pixelRatio: 0.75, shadowMapSize: 512, ao: false, dof: false, bloom: false, particles: 300 },
+  high: { pixelRatio: Math.min(window.devicePixelRatio, 2), shadowMapSize: 2048, ao: true, dof: true, bloom: true, particles: 1800, granule: 0.0027, foliage: 1 },
+  medium: { pixelRatio: 1, shadowMapSize: 1024, ao: true, dof: false, bloom: true, particles: 900, granule: 0.0031, foliage: 0.7 },
+  low: { pixelRatio: 0.75, shadowMapSize: 512, ao: false, dof: false, bloom: false, particles: 300, granule: 0.0048, foliage: 0.4 },
 };
-
-export const SHRIMP_COUNT = 14;

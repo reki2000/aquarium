@@ -26,35 +26,36 @@ page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 // SHOT_QUERY appends URL params to every shot, e.g. SHOT_QUERY='quality=low&backend=webgl'.
 const q = process.env.SHOT_QUERY ? `?${process.env.SHOT_QUERY}` : '';
 const tag = process.env.SHOT_QUERY ? `-${process.env.SHOT_QUERY.replace(/[^a-z0-9]+/gi, '_')}` : '';
+/** Side-on close-up of one individual (use with freeze in SHOT_QUERY so it stays in frame). */
+const portrait = (species) => `(() => {
+  const { colony, terrain, camera, controls } = window.__aqualium;
+  const s = colony.shrimp.find((o) => o.species === '${species}');
+  for (const o of colony.shrimp) if (o !== s && Math.hypot(o.brain.x + 0.12, o.brain.z - 0.115) < 0.08) o.brain.x = 0.25;
+  const b = s.brain;
+  Object.assign(b, { x: -0.12, z: 0.115, y: terrain.surface(-0.12, 0.115), heading: -1.45, activity: 'graze', timer: 99 });
+  for (let i = 0; i < 60; i++) colony.update(1 / 60);
+  const p = s.object.position.clone();
+  p.y += b.length * 0.17;
+  controls.minDistance = 0.01;
+  controls.target.copy(p);
+  camera.position.copy(p).add({ x: 0, y: b.length * 0.34, z: b.length * 2 });
+  document.querySelector('.lil-gui').style.display = 'none';
+})()`;
 const shots = [
   { name: `overview${tag}`, query: q },
-  { name: `macro${tag}`, query: q, setup: `window.__aqualium.view.follow = 3; window.__aqualium.setMode('follow');` },
-  // Side-on close-up of one shrimp (use with freeze in SHOT_QUERY so it stays in frame).
-  {
-    name: `side${tag}`,
-    query: q,
-    setup: `(() => {
-      const { colony, camera, controls } = window.__aqualium;
-      const o = colony.shrimp[0].object;
-      o.updateMatrixWorld();
-      const side = o.localToWorld(o.position.clone().set(1, 0, 0)).sub(o.getWorldPosition(o.position.clone())).normalize();
-      const p = o.getWorldPosition(o.position.clone());
-      p.y += 0.006;
-      controls.target.copy(p);
-      camera.position.copy(p).addScaledVector(side, 0.075).add({ x: 0, y: 0.012, z: 0 });
-    })()`,
-  },
+  { name: `macro${tag}`, query: q, setup: `window.__aqualium.watch('cherry');` },
+  ...['cherry', 'amano', 'bee'].map((id) => ({ name: `${id}${tag}`, query: q, setup: portrait(id) })),
 ];
 
 const timeout = Number(process.env.SHOT_TIMEOUT ?? 180_000);
-// SHOT_ONLY=side,macro limits which shots are taken.
+// SHOT_ONLY=cherry,macro limits which shots are taken.
 const only = process.env.SHOT_ONLY?.split(',');
 try {
   for (const shot of shots.filter((s) => !only || only.some((o) => s.name.startsWith(o)))) {
     await page.goto(`${base}${shot.query}`);
     await page.waitForFunction(() => window.__aqualium?.debug?.ready, null, { timeout });
     if (shot.setup) await page.evaluate(shot.setup);
-    await page.waitForFunction((n) => window.__aqualium.debug.frames > n, 40, { timeout });
+    await page.waitForFunction((n) => window.__aqualium.debug.frames > n, Number(process.env.SHOT_FRAMES ?? 40), { timeout });
     await page.screenshot({ path: `${outDir}/${shot.name}.png`, timeout });
     console.log(`saved ${outDir}/${shot.name}.png — ${await page.textContent('#status')}`);
   }

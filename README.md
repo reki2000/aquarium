@@ -1,6 +1,6 @@
 # Aquarium
 
-A photorealistic freshwater shrimp (cherry shrimp, *Neocaridina davidi*) aquarium that runs in the browser, built with three.js `WebGPURenderer` and TSL. Falls back to WebGL2 when WebGPU is unavailable.
+A photorealistic freshwater shrimp aquarium that runs in the browser, built with three.js `WebGPURenderer` and TSL. Falls back to WebGL2 when WebGPU is unavailable.
 
 > **Live demo:** <https://reki2000.github.io/aquarium/>
 >
@@ -8,21 +8,36 @@ A photorealistic freshwater shrimp (cherry shrimp, *Neocaridina davidi*) aquariu
 
 ![Overview of the tank](docs/images/overview.png)
 
+## Species
+
+Three freshwater species, each with its own proportions, shell optics, pigmentation and temperament:
+
+| | Species | Look | Behavior |
+|---|---|---|---|
+| Red cherry | *Neocaridina davidi* | 26 mm, dense red chromatophores with pale flecks, slightly translucent | Unhurried grazing, short hops |
+| Amano (Yamato) | *Caridina multidentata* | 44 mm, slim and glassy, rows of red-brown dashes, organs visible inside | Restless, fast walker, strong swimmer |
+| Crystal red (bee) | *Caridina cantonensis* | 24 mm, stocky, opaque white with red saddles that differ per individual | Slow, methodical grazer, seldom swims |
+
+Females are larger and more intensely colored, and some carry eggs. Click a shrimp to trigger its tail-flip escape.
+
+![The three species](docs/images/species.png)
+
 ## Features
 
 - **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), reflective glass and water surface.
-- **Hardscape** — procedural soil, stones and driftwood (geometry and TSL materials), zero external assets required.
-- **Cherry shrimp** — body segments lofted from the outline of a public-domain side photo, with the photo unrolled as a texture; translucent shell with transmission and Beer–Lambert body tint; rigid-segment rig, procedural animation and a simple behavior state machine.
+- **Hardscape and plants** — individually instanced soil pellets, stones, driftwood, Vallisneria, hairgrass and willow moss, all procedural.
+- **Shrimp anatomy** — overlapping abdominal plates, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
+- **Shrimp motion** — feet stay planted until the body has moved on, claws pick at irregular intervals and carry food to the mouth, swimmerets beat in a metachronal wave, and antennae trail in the current. Shrimp walk in bursts, groom, climb stones, swim and escape backwards.
 - **Post-processing** — GTAO, bloom, TRAA and depth of field, switched by quality tier.
-- **Replaceable model** — drop a glTF at `public/assets/shrimp/cherry.glb` to replace the procedural shrimp.
+- **Replaceable model** — drop a glTF at `public/assets/shrimp/cherry.glb` to replace the procedural cherry shrimp.
 
 ## Rendering techniques
 
 The scene uses three.js `WebGPURenderer` for real-time rendering through WebGPU, with WebGL2 as a fallback. Materials are built with **TSL (Three.js Shading Language)**: shader nodes describe how light, surface color and procedural noise interact on the GPU.
 
 - **Water and glass:** Beer–Lambert absorption makes light fade and change color according to how far it travels through the water. Scattered light adds a subtle underwater tint, while reflective overlays provide glass and water-surface highlights. Procedural bump mapping gives the surface small ripples.
-- **Rocks, soil and wood:** noise functions generate granules, mineral veins and wood grain. Physically based materials use roughness and surface normals to control how these surfaces catch the light.
-- **Shrimp:** photo-derived shells combine light transmission, colored absorption and approximate subsurface scattering to suggest translucent tissue. Thin appendages use similar materials, with procedural pigment bands.
+- **Rocks, soil and wood:** soil is made of thousands of instanced pellets; noise functions generate their grit, mineral veins and wood grain. Physically based materials use roughness and surface normals to control how these surfaces catch the light.
+- **Shrimp:** each species has its own shell material. The cherry shrimp blends a photo-derived texture with procedural pigment, the Amano shrimp combines transmission and Beer–Lambert absorption over opaque internal organs, and the bee shrimp uses scattering without transmission. Patterns live in rest-pose space and vary per individual.
 - **Finishing effects:** GTAO adds contact shading, bloom softens bright highlights, and TRAA blends information across frames to reduce jagged edges. Depth of field adds camera-focus blur at the high quality tier. Neutral tone mapping converts the lighting into display colors.
 
 The quality tiers adjust shadows, particle counts and optional effects to balance detail with rendering cost. See [the rendering pipeline](src/post/pipeline.ts) and [materials](src/materials/) for the implementation.
@@ -51,10 +66,11 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 |---|---|---|
 | `quality` | `high` (default) / `medium` / `low` | Shadow resolution, AO, DOF, bloom, particle count |
 | `backend` | `webgl` | Force the WebGL2 backend |
-| `shrimp` | number | Number of shrimp (default 14) |
+| `cherry`, `amano`, `bee` | number | Number of each species (defaults 9, 4, 8) |
+| `shrimp` | number | Total number, shared equally between the species |
 | `post` | `off` | Disable post-processing |
 
-The GUI in the top-right corner controls the camera (orbit / follow a shrimp), water turbidity and absorption, caustics and lighting.
+The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics and lighting.
 
 ## Custom shrimp model
 
@@ -71,9 +87,9 @@ SHOT_QUERY="backend=webgl&quality=medium" CHROME_PATH=<chromium> npm run shot --
 
 | Path | Contents |
 |---|---|
-| `src/scene/` | Tank, lighting, hardscape placement |
+| `src/scene/` | Tank, lighting, hardscape and plants |
 | `src/materials/` | Water and hardscape TSL materials |
-| `src/entities/shrimp/` | Shrimp geometry, materials, rig, animation and behavior |
+| `src/entities/shrimp/` | Species definitions, anatomy, materials, rig, animation and behavior |
 | `src/post/` | Post-processing pipeline |
 | `tools/shrimp-profile/` | Extracts the body profile and side texture from the reference photo |
 | `scripts/` | Screenshot verification |

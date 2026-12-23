@@ -1,6 +1,6 @@
 # Shrimp model specification (glTF replacement)
 
-Place a model at `public/assets/shrimp/cherry.glb` to load it automatically at startup and replace the procedural shrimp. The status display will show `(gltf)`.
+Place a model at `public/assets/shrimp/cherry.glb` to load it automatically at startup and replace the procedural cherry shrimp. The other two species stay procedural. The status display will show `(gltf)`.
 If the file is missing or fails to load, the app uses the procedural model.
 
 ## Format
@@ -9,7 +9,7 @@ If the file is missing or fails to load, the app uses the procedural model.
 |---|---|
 | Format | Binary glTF 2.0 (`.glb`). Meshopt compression is supported (`gltf-transform meshopt`). |
 | Orientation | **+Z points toward the head (forward), +Y points up, +X points left.** |
-| Scale | Any scale. The model is normalized so its **Z bounding-box length is 22 mm**. If the bounding box includes long antennae, adjust `TARGET_BODY_LENGTH` to compensate. |
+| Scale | Any scale. The model is normalized so its **Z bounding-box length is 22 mm**. If the bounding box includes long antennae, adjust `GLTF_BODY_LENGTH` to compensate. |
 | Origin | Any origin. Loading centers X/Z and places the lowest point at y=0. |
 | Rest pose | A natural standing pose with walking feet on the ground. |
 | Polygon budget | Approximately 5k–20k triangles per shrimp, with about 14 shrimp visible together. |
@@ -31,11 +31,13 @@ Missing joints are ignored; a model without pleopods, for example, will still wo
 | `antenna_{L,R}_1` … `_4` | Long antenna chains | `body` → previous segment | Exploratory sweeps, turning lag and backward streaming during swimming |
 | `antennule_{L,R}_1` … `_2` | Short antennules | `body` → previous segment | Quick flicks |
 | `leg_{1..5}_{L,R}_{1..3}` | Five pairs of thoracic legs, three modeled segments each (1 is the root) | `body` → previous segment | Pairs 1–2 search for food; pairs 3–5 walk |
+| `uropod_{L,R}` | Side blades of the tail fan (optional) | `telson` | Spreading during swimming and escape |
+| `maxilliped_{L,R}` | Third maxillipeds (optional) | `body` | Small feeding strokes |
 | `pleopod_{1..5}_{L,R}` | Five pairs of abdominal swimmerets | `abdomen_{1..5}` | Gentle fanning and stronger swimming waves |
 
 `L` means the shrimp's own left side (+X).
 
-For foot-target IK on walking legs, optionally add `leg_{3..5}_{L,R}_tip` markers at the feet, parented to the third segment. The first and second joints then bend together to lift the foot while preserving its lateral position, move it forward, and extend it for contact. Models without these markers use the joint-angle animation fallback.
+For limb-tip IK, optionally add `leg_{1..5}_{L,R}_tip` markers at the tips, parented to the third segment. Walking feet (pairs 3–5) then stay planted on the ground until they step, and the claws (pairs 1–2) pick at the substrate and reach the mouth. Models without these markers use the joint-angle animation fallback.
 
 Cherry shrimp have five pairs (10) of thoracic legs. The first two pairs are modified for grasping food; the last three pairs are the main walking legs. Five pairs of abdominal swimmerets are separate from these legs. See [University of Florida's cherry shrimp description](https://ask.ifas.ufl.edu/publication/IN1301).
 
