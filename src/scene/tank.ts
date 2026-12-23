@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { TANK } from '../config';
-import { createGlassEdgeMaterial, createGlassMaterial, createWaterSurfaceMaterial } from '../materials/water';
+import { createGlassEdgeMaterial, createGlassMaterial, createSurfaceMirrorMaterial, createWaterSurfaceMaterial } from '../materials/water';
 
 /** Rimless 60cm tank on a cabinet in a bright room. */
 export function createTank(): THREE.Group {
@@ -26,8 +26,8 @@ export function createTank(): THREE.Group {
   pane(G, H, D, W / 2 + G / 2, H / 2, 0, 'x');
   pane(G, H, D, -W / 2 - G / 2, H / 2, 0, 'x');
 
-  // Pale sage backscreen keeps the shrimp readable against a softly lit backdrop.
-  const backscreen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardNodeMaterial({ color: 0xb6d0bd, roughness: 0.9 }));
+  // Muted sea-green backscreen keeps the shrimp readable and dark enough for the light shafts to show.
+  const backscreen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardNodeMaterial({ color: 0x5f948a, roughness: 0.9 }));
   backscreen.position.set(0, H / 2, -D / 2 - G - 0.0005);
   group.add(backscreen);
 
@@ -47,6 +47,11 @@ export function createTank(): THREE.Group {
   surface.position.y = waterLevel;
   surface.renderOrder = 3;
   group.add(surface);
+  const mirror = new THREE.Mesh(surface.geometry, createSurfaceMirrorMaterial());
+  mirror.rotation.copy(surface.rotation);
+  mirror.position.copy(surface.position);
+  mirror.renderOrder = 1;
+  group.add(mirror);
 
   // Bottom pane + cabinet.
   const bottom = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * G, G, D + 2 * G), new THREE.MeshStandardNodeMaterial({ color: 0x0b0d0d, roughness: 0.2 }));

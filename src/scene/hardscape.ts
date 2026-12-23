@@ -3,14 +3,19 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TANK } from '../config';
 import { createRockMaterial, createSubstrateMaterial, createWoodMaterial } from '../materials/hardscape';
 import type { Terrain } from '../sim/terrain';
+import { createGranules } from './granules';
 import { SimplexNoise } from '../util/noise';
+
+/** The slab only fills the gaps between the granules lying on top of it. */
+const SOIL_INSET = 0.0022;
 
 /** Closed substrate slab: heightfield top + side skirts visible through the glass. */
 function createSubstrate(terrain: Terrain): THREE.Mesh {
   const nx = 180;
   const nz = 90;
-  const W = TANK.width;
-  const D = TANK.depth;
+  // Stay behind the pellets that press against the glass.
+  const W = TANK.width - 0.005;
+  const D = TANK.depth - 0.005;
   const pos: number[] = [];
   const idx: number[] = [];
   const at = (i: number, k: number) => [-W / 2 + (W * i) / nx, -D / 2 + (D * k) / nz] as const;
@@ -18,7 +23,7 @@ function createSubstrate(terrain: Terrain): THREE.Mesh {
   for (let k = 0; k <= nz; k++) {
     for (let i = 0; i <= nx; i++) {
       const [x, z] = at(i, k);
-      pos.push(x, terrain.height(x, z), z);
+      pos.push(x, terrain.height(x, z) - SOIL_INSET, z);
     }
   }
   for (let k = 0; k < nz; k++) {
@@ -34,7 +39,7 @@ function createSubstrate(terrain: Terrain): THREE.Mesh {
   const skirt = (edge: [number, number][], flip: boolean) => {
     const base = pos.length / 3;
     for (const [x, z] of edge) {
-      pos.push(x, terrain.height(x, z), z);
+      pos.push(x, terrain.height(x, z) - SOIL_INSET, z);
       pos.push(x, 0, z);
     }
     for (let s = 0; s < edge.length - 1; s++) {
@@ -69,6 +74,8 @@ function createSubstrate(terrain: Terrain): THREE.Mesh {
   m.receiveShadow = true;
   m.castShadow = true;
   m.name = 'substrate';
+  // Almost fully hidden by the pellets: draw it after them so that the depth test skips it.
+  m.renderOrder = 1;
   return m;
 }
 
@@ -118,7 +125,7 @@ function taperedTube(curve: THREE.Curve<THREE.Vector3>, r0: number, r1: number, 
   return g;
 }
 
-export function createHardscape(terrain: Terrain): THREE.Group {
+export function createHardscape(terrain: Terrain, granule: number): THREE.Group {
   const group = new THREE.Group();
   group.name = 'hardscape';
   group.add(createSubstrate(terrain));
@@ -139,8 +146,14 @@ export function createHardscape(terrain: Terrain): THREE.Group {
     rock.castShadow = true;
     rock.receiveShadow = true;
     group.add(rock);
-    terrain.addObstacle({ x: s.x, z: s.z, radius: Math.max(s.size[0], s.size[2]) * 0.95, top: ground + s.size[1] });
+    // Stones are climbable; a column of spheres keeps swimmers off their flanks.
+    terrain.addStone(rock);
+    for (let y = 0; y < s.size[1]; y += 0.012) {
+      terrain.solids.push({ x: s.x, y: ground + y, z: s.z, radius: Math.min(s.size[0], s.size[2]) * Math.sqrt(1 - (y / s.size[1]) ** 2) * 0.85 });
+    }
   });
+
+  terrain.findPerches();
 
   // Driftwood on the left, rising towards the back.
   const wood = createWoodMaterial();
@@ -187,8 +200,16 @@ export function createHardscape(terrain: Terrain): THREE.Group {
     m.castShadow = true;
     m.receiveShadow = true;
     group.add(m);
+    for (let i = 0; i <= 28; i++) {
+      const c = b.curve.getPointAt(i / 28);
+      const radius = b.r0 + ((b.r1 - b.r0) * i) / 28;
+      terrain.solids.push({ x: c.x, y: c.y, z: c.z, radius });
+      // Where the wood lies on or just above the soil it cannot be walked through.
+      if (c.y - radius - terrain.height(c.x, c.z) < 0.014) terrain.addObstacle({ x: c.x, z: c.z, radius: radius + 0.003, top: c.y + radius });
+    }
   }
-  terrain.addObstacle({ x: trunkBase.x, z: trunkBase.z, radius: 0.016, top: trunkBase.y + 0.02 });
+  // Granules go in last so that none are wasted under the stones.
+  group.add(createGranules(terrain, granule));
 
   return group;
 }

@@ -1,26 +1,27 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, bumpMap, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2,
-  positionLocal, positionWorld, pow, smoothstep, uv, vec2, vec3,
+  abs, attribute, float, mix, mx_fractal_noise_float, mx_noise_float,
+  normalWorld, positionLocal, positionWorld, pow, smoothstep, uv, vec2, vec3,
 } from 'three/tsl';
 
-/** Aqua soil: ~2.5mm rounded granules, dark brown with per-granule tone variation. */
+/** Dark filler between the pellets. */
 export function createSubstrateMaterial() {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
-  const p = positionWorld.mul(330);
-  const w = mx_worley_noise_vec2(p, 0.9);
-  // Rounded pellets: dome from distance-to-center (F1), dark gaps where cells meet (F2 - F1 → 0).
-  const dome = float(1).sub(w.x.mul(1.1).clamp(0, 1).pow(2));
-  const gap = smoothstep(0.02, 0.3, w.y.sub(w.x));
-  const granule = dome.mul(gap);
-  const cellTone = mx_fractal_noise_float(p.mul(0.7), 2, 2, 0.5).mul(0.5).add(0.5);
-  const patch = mx_fractal_noise_float(positionWorld.mul(9), 3, 2, 0.5).mul(0.5).add(0.5);
-  const dark = vec3(0.06, 0.04, 0.023);
-  const light = vec3(0.19, 0.135, 0.072);
-  const base = mix(dark, light, cellTone.mul(0.55).add(patch.mul(0.45)));
-  m.colorNode = base.mul(gap.mul(0.75).add(0.25)).mul(dome.mul(0.3).add(0.7));
-  m.roughnessNode = float(0.95).sub(granule.mul(0.2));
-  m.normalNode = bumpMap(granule, float(1.6));
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  m.colorNode = mix(vec3(0.008, 0.006, 0.005), vec3(0.022, 0.017, 0.013), mx_noise_float(positionWorld.mul(700)).mul(0.5).add(0.5));
+  return m;
+}
+
+/** Fired-clay aqua soil: matte charcoal-brown pellets, each with its own tone, dusted with pale fines. */
+export function createGranuleMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
+  const grain = attribute('grain', 'vec2') as any;
+  const id = grain.x;
+  const id2 = grain.y;
+  const patch = mx_fractal_noise_float(positionWorld.mul(11), 2, 2, 0.5).mul(0.5).add(0.5);
+  const grit = mx_noise_float(positionWorld.mul(1900)).mul(0.6).add(mx_noise_float(positionWorld.mul(5200)).mul(0.4)).mul(0.5).add(0.5);
+  const base = mix(vec3(0.02, 0.016, 0.012), vec3(0.062, 0.045, 0.031), id.mul(0.65).add(patch.mul(0.35)));
+  const tone = mix(base, vec3(0.13, 0.092, 0.06), smoothstep(0.93, 1, id2));
+  m.colorNode = tone.mul(grit.mul(1.3).add(0.35)).mul(smoothstep(-0.5, 0.85, normalWorld.y).mul(0.85).add(0.15));
   return m;
 }
 
@@ -35,8 +36,6 @@ export function createRockMaterial(seed = 0) {
   const veins = pow(float(1).sub(veinField), 36);
   const base = mix(vec3(0.065, 0.068, 0.065), vec3(0.17, 0.18, 0.17), mottling);
   m.colorNode = mix(base, vec3(0.3, 0.3, 0.29), veins.mul(0.7));
-  const bump = mx_fractal_noise_float(p.mul(260), 3, 2, 0.5).mul(0.5).add(0.5);
-  m.normalNode = bumpMap(bump, float(0.08));
   m.roughnessNode = float(0.85).sub(veins.mul(0.2));
   return m;
 }
@@ -49,7 +48,6 @@ export function createWoodMaterial() {
   const streak = pow(abs(mx_noise_float(vec3(st.x.mul(0.3), st.y.mul(10), 1.7))), 0.5);
   const base = mix(vec3(0.04, 0.023, 0.014), vec3(0.15, 0.087, 0.042), grain.mul(0.7).add(streak.mul(0.3)));
   m.colorNode = base;
-  m.normalNode = bumpMap(grain.add(streak), float(0.25));
   m.roughnessNode = float(0.7).sub(grain.mul(0.25));
   return m;
 }

@@ -8,9 +8,10 @@ This review covers repository images, models and shaders, and the main third-par
 |---|---|
 | `assets-src/shrimp/Neocaridina_heteropoda_female.png` | Photograph by Pedro Doria Meunier. The [source page](https://commons.wikimedia.org/wiki/File:Neocaridina_heteropoda_female.png) records the author's worldwide public-domain dedication and unconditional permission where such a dedication is not legally possible, except conditions required by law. The source SHA-1 matches the local file. |
 | `public/assets/shrimp/cherry-side.png` / `docs/assets/shrimp/cherry-side.png` | Texture generated from that photograph by `tools/shrimp-profile/extract.mjs`. No modification or redistribution restrictions were found in the original photograph's permission statement. |
-| `src/entities/shrimp/cherryProfile.json` / procedural shrimp | Uses the outline extracted from that photograph and this project's geometry code. |
+| `src/entities/shrimp/cherryProfile.json` | Outline extracted from that photograph. The hand-fitted cherry shrimp proportions in `species.ts` follow the same photograph. |
+| Procedural shrimp, soil pellets and plants | This project's geometry and shader code. Public videos listed in `docs/plan.md` were used as visual reference only; none of their content is included. |
 | Rocks, driftwood, substrate and environment lighting | Generated procedurally. Environment lighting uses three.js `RoomEnvironment`, without external HDR photographs. |
-| `docs/images/overview.png` | App screenshot captured on 2026-10-12 using `scripts/screenshot.mjs` at 1280 × 720 with `backend=webgl&quality=medium`, 14 shrimp and the controls open. The unresolved shader permission below may also affect this image. |
+| `docs/images/overview.png`, `docs/images/species.png` | App screenshots captured on 2026-12-23 using `scripts/screenshot.mjs` at 1280 × 720 with `backend=webgl` (`species.png` is a cropped montage). The unresolved shader permission below may also affect this image. |
 | `public/assets/shrimp/cherry.glb` | Not currently present. The glTF loading feature remains, but no external model is bundled. |
 
 ## Unresolved permission: caustic shader

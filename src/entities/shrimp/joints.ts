@@ -23,12 +23,15 @@ export const jointName = {
   leg: (pair: number, s: Side, i: number) => `leg_${pair}_${s}_${i}`,
   legTip: (pair: number, s: Side) => `leg_${pair}_${s}_tip`,
   pleopod: (pair: number, s: Side) => `pleopod_${pair}_${s}`,
+  uropod: (s: Side) => `uropod_${s}`,
+  maxilliped: (s: Side) => `maxilliped_${s}`,
 };
 
 export function allJointNames(): string[] {
   const names: string[] = [jointName.body, jointName.telson];
   for (let i = 1; i <= ABDOMEN_SEGMENTS; i++) names.push(jointName.abdomen(i));
   for (const s of SIDES) {
+    names.push(jointName.uropod(s), jointName.maxilliped(s));
     for (let i = 1; i <= ANTENNA_SEGMENTS; i++) names.push(jointName.antenna(s, i));
     for (let i = 1; i <= ANTENNULE_SEGMENTS; i++) names.push(jointName.antennule(s, i));
     for (let p = 1; p <= LEG_PAIRS; p++) for (let i = 1; i <= LEG_SEGMENTS; i++) names.push(jointName.leg(p, s, i));
@@ -90,7 +93,7 @@ export class JointSet {
         restRootInv: restRoot.clone().invert(),
       });
     }
-    for (let pair = 3; pair <= LEG_PAIRS; pair++) {
+    for (let pair = 1; pair <= LEG_PAIRS; pair++) {
       for (const side of SIDES) {
         const upper = this.joints.get(jointName.leg(pair, side, 1));
         const lower = this.joints.get(jointName.leg(pair, side, 2));
@@ -119,17 +122,20 @@ export class JointSet {
     j.node.quaternion.premultiply(j.restLocal);
   }
 
-  /** Bend both joints to reach a foot target with the resting lateral coordinate. */
-  setLegFoot(pair: number, side: Side, lift: number, forward: number): boolean {
+  /** Resting position of a limb tip in shrimp space, if the model provides the marker. */
+  restTip(pair: number, side: Side): Vector3 | undefined {
+    return this.legs.get(jointName.legTip(pair, side))?.foot;
+  }
+
+  /** Bend both joints so that the limb tip reaches `target` (shrimp space). */
+  setLegTarget(pair: number, side: Side, target: Vector3): boolean {
     const leg = this.legs.get(jointName.legTip(pair, side));
     if (!leg) return false;
     const upperLength = leg.upperVector.length();
     const lowerLength = leg.lowerVector.length();
     if (upperLength < 1e-8 || lowerLength < 1e-8) return false;
 
-    _target.copy(leg.foot);
-    _target.y += lift;
-    _target.z += forward;
+    _target.copy(target);
     this.root.worldToLocal(leg.upper.node.getWorldPosition(_origin));
     this.root.getWorldQuaternion(_parentRotation).invert();
     _parentRotation.multiply(leg.upper.node.parent!.getWorldQuaternion(_parentInverse)).multiply(leg.parentRestRootInv);

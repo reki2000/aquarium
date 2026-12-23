@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, bumpMap, cameraPosition, cos, exp, float, length, max, min, mix, mx_fractal_noise_float,
-  output, positionWorld, pow, sin, time, uniform, vec2, vec3, vec4,
+  Fn, abs, cameraPosition, cos, exp, float, length, max, min, mix,
+  cameraProjectionMatrix, cameraViewMatrix, mrt, normalize, output, positionWorld, pow, reflect, sin, smoothstep, texture, time,
+  uniform, uv, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl';
-import { WATER_BOX } from '../config';
+import { TANK, WATER_BOX } from '../config';
 
 /** Live-tunable water optics (bound to the debug GUI). */
 export const waterParams = {
@@ -15,7 +16,73 @@ export const waterParams = {
   causticStrength: uniform(1.0),
   causticScale: uniform(3.2),
   causticSpeed: uniform(0.55),
+  /** Brightness of the light shafts scattered by suspended matter. */
+  shaftStrength: uniform(1),
+  /** 0 = no bending at the glass and surface, 1 = real water (n = 1.333). */
+  refraction: uniform(1),
+  /** Slow shimmer of the image from currents of uneven temperature (exaggerated). */
+  shimmer: uniform(1),
+  particles: uniform(1),
 };
+
+/** Position of the lamp that the light shafts fan out from (set by setupLighting). */
+export const shaftOrigin = uniform(new THREE.Vector3(0, 0.78, 0.02));
+
+/**
+ * Brightness (about 0..1.6) of the sunbeam-like shaft through a point in the water. The surface ripples focus the
+ * light into streaks, so the pattern is evaluated where the ray from the lamp crosses the surface.
+ */
+export const lightShaft = Fn(([p]: [any]) => {
+  const k = float(TANK.waterLevel).sub(shaftOrigin.y).div(min(p.y, TANK.waterLevel - 0.001).sub(shaftOrigin.y));
+  const s = shaftOrigin.xz.add(p.xz.sub(shaftOrigin.xz).mul(k));
+  const t = time.mul(waterParams.causticSpeed);
+  const x = s.x.mul(95).add(sin(s.y.mul(41).add(t.mul(0.7))).mul(1.1)).add(t.mul(0.35));
+  const z = s.y.mul(58).add(sin(s.x.mul(37).sub(t.mul(0.6))).mul(1.4)).sub(t.mul(0.28));
+  const ridge = pow(sin(x).mul(0.62).add(sin(z.add(x.mul(0.31))).mul(0.38)).mul(0.5).add(0.5), 5);
+  const drift = sin(s.x.mul(23).sub(t.mul(0.45)).add(s.y.mul(9))).mul(0.5).add(0.5);
+  return ridge.mul(drift.mul(1.3).add(0.3));
+});
+
+/** Slope of the water surface at a horizontal position. */
+export const surfaceSlope = Fn(([xz]: [any]) => {
+  const a = xz.mul(74);
+  const b = xz.mul(131);
+  return vec2(
+    sin(a.x.add(a.y.mul(0.45)).add(time.mul(1.5))).add(sin(b.x.sub(b.y.mul(0.8)).sub(time.mul(2.1))).mul(0.6)),
+    sin(a.y.sub(a.x.mul(0.6)).sub(time.mul(1.3))).add(sin(b.y.add(b.x.mul(0.5)).add(time.mul(1.9))).mul(0.6)),
+  ).mul(0.03);
+});
+
+/** Refraction fades out as the camera gets this close to the glass, so that crossing it does not jump. */
+export const PORT_FADE = 0.05;
+
+/** Where a point in the water appears to be, i.e. the point on the glass or surface that its light comes through. */
+export function apparentPosition(point: THREE.Vector3, camera: THREE.Vector3, out = new THREE.Vector3()) {
+  const p = point.toArray();
+  const c = camera.toArray();
+  let axis = -1;
+  let enter = 0;
+  for (let i = 0; i < 3; i++) {
+    if (c[i] >= WATER_BOX.min[i] && c[i] <= WATER_BOX.max[i]) continue;
+    const t = ((c[i] > WATER_BOX.max[i] ? WATER_BOX.max[i] : WATER_BOX.min[i]) - c[i]) / (p[i] - c[i]);
+    if (t > enter && t < 1) [axis, enter] = [i, t];
+  }
+  out.copy(point);
+  if (axis < 0) return out;
+  const outside = Math.abs(p[axis] - c[axis]) * enter;
+  const inside = Math.abs(p[axis] - c[axis]) * (1 - enter);
+  const n = 1 + 0.333 * waterParams.refraction.value * THREE.MathUtils.smoothstep(outside, 0, PORT_FADE);
+  const lateral = point.clone().sub(camera).setComponent(axis, 0);
+  const r = lateral.length();
+  // Snell's law: bisect the crossing point.
+  let [lo, hi] = [0, r];
+  for (let i = 0; i < 24; i++) {
+    const x = (lo + hi) / 2;
+    if (x / Math.hypot(x, outside) < (n * (r - x)) / Math.hypot(r - x, inside)) lo = x;
+    else hi = x;
+  }
+  return out.copy(camera).addScaledVector(lateral, r > 0 ? lo / r : 0).setComponent(axis, c[axis] + (p[axis] - c[axis]) * enter);
+}
 
 /**
  * Scene-wide fog node: attenuates each fragment by the length of the camera ray
@@ -63,17 +130,34 @@ const causticPattern = Fn(([uvIn, t]: [any, any]) => {
   return pow(abs(c), 8.0);
 });
 
-/**
- * Projected light color for the top spot light (SpotLight.colorNode). Slight RGB
- * offsets fake the dispersion visible in real aquarium caustics.
- */
+/** One tile of the animated caustic pattern. It is the same for every lit surface, so it is computed once and reused. */
+const causticTile = new THREE.RenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+causticTile.texture.wrapS = causticTile.texture.wrapT = THREE.RepeatWrapping;
+causticTile.texture.anisotropy = 4;
+causticTile.texture.name = 'caustics';
+
+/** Returns a function that renders the current state of the pattern. */
+export function createCaustics(renderer: THREE.WebGPURenderer, size: number) {
+  causticTile.setSize(size, size);
+  const material = new THREE.NodeMaterial();
+  material.fragmentNode = Fn(() => {
+    const t = time.mul(waterParams.causticSpeed);
+    // Slight RGB offsets fake the dispersion visible in real aquarium caustics.
+    return vec4(causticPattern(uv().add(vec2(0.0035, 0)), t), causticPattern(uv(), t), causticPattern(uv().sub(vec2(0.0035, 0)), t), 1);
+  })();
+  const quad = new THREE.QuadMesh(material);
+  quad.name = 'caustics';
+  return () => {
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(causticTile);
+    quad.render(renderer);
+    renderer.setRenderTarget(target);
+  };
+}
+
+/** Projected light color for the top spot light (SpotLight.colorNode). */
 export const causticLightColor = Fn(([lightCoord]: [any]) => {
-  const uv = lightCoord.xy.mul(waterParams.causticScale);
-  const t = time.mul(waterParams.causticSpeed);
-  const r = causticPattern(uv.add(vec2(0.0035, 0)), t);
-  const g = causticPattern(uv, t);
-  const b = causticPattern(uv.sub(vec2(0.0035, 0)), t);
-  const caustic = vec3(r, g, b);
+  const caustic = texture(causticTile.texture, lightCoord.xy.mul(waterParams.causticScale)).rgb;
   // Keep a diffuse floor so the light does not become a pure web pattern.
   const lit = caustic.mul(2.4).add(0.45);
   return mix(vec3(1), lit, waterParams.causticStrength);
@@ -98,21 +182,53 @@ export function createReflectiveOverlayMaterial(opts: { roughness: number; darke
   m.blendSrc = THREE.OneFactor;
   m.blendDst = THREE.OneMinusSrcAlphaFactor;
   m.fog = false;
+  keepBackgroundBuffers(m);
+  return m;
+}
+
+/**
+ * Clear layers and specks must not replace the normal and velocity of what is behind them, which ambient occlusion
+ * and temporal anti-aliasing read. With zero alpha these attachments stay untouched (see createPipeline).
+ */
+export function keepBackgroundBuffers(m: THREE.NodeMaterial) {
+  m.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) });
+}
+
+/**
+ * Underside of the surface. Beyond the critical angle water is a perfect mirror, so from the side the tank interior
+ * is seen upside down in it. The mirrored ray is followed to the walls of the tank and looked up on screen.
+ */
+export function createSurfaceMirrorMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide });
+  m.fog = false;
+  keepBackgroundBuffers(m);
+  const slope = surfaceSlope(positionWorld.xz);
+  const d = normalize(positionWorld.sub(cameraPosition));
+  const r = reflect(d, normalize(vec3(slope.x, -1, slope.y))).add(vec3(1e-5)).toVar();
+  const far = max(vec3(...WATER_BOX.min).sub(positionWorld).div(r), vec3(...WATER_BOX.max).sub(positionWorld).div(r));
+  const hit = positionWorld.add(r.mul(min(far.x, min(far.z, max(far.y, 0.02)))));
+  const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(hit, 1)));
+  const ndc = clip.xy.div(clip.w);
+  const at = vec2(ndc.x.mul(0.5).add(0.5), float(0.5).sub(ndc.y.mul(0.5)));
+  const edge = max(abs(ndc.x), abs(ndc.y));
+  const image = viewportSharedTexture(at.clamp(0.002, 0.998)).rgb.mul(0.92);
+  m.colorNode = mix(image, vec3(0.3, 0.42, 0.35), smoothstep(0.9, 1.25, edge));
+  // sin(48.6 deg) = 0.75: steeper views look out of the water through Snell's window.
+  m.opacityNode = smoothstep(0.62, 0.77, length(d.xz)).mul(0.94);
   return m;
 }
 
 export function createWaterSurfaceMaterial() {
   const m = createReflectiveOverlayMaterial({ roughness: 0.02, darken: 0.06 });
   m.ior = 1.333;
-  const p = positionWorld.xz.mul(38);
-  const wave = mx_fractal_noise_float(vec3(p.x, p.y, time.mul(0.35)), 3, 2.0, 0.5);
-  m.normalNode = bumpMap(wave, float(0.012));
   return m;
 }
 
 export function createGlassMaterial() {
   const m = createReflectiveOverlayMaterial({ roughness: 0.015, darken: 0.035 });
   m.ior = 1.52;
+  // Keep the reflections of the bright room from washing out the view into the water.
+  m.specularIntensity = 0.3;
   return m;
 }
 

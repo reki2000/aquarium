@@ -9,6 +9,8 @@
       canvas { display: block; }
       #status { position: fixed; left: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; pointer-events: none; }
       #licenses { position: fixed; right: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; }
+      #music { position: fixed; left: 12px; bottom: 34px; padding: 6px 12px; border: 1px solid #40564f55; border-radius: 6px; background: #e8eee9cc; color: #253d38; font: 13px/1.4 system-ui, sans-serif; cursor: pointer; }
+      #music[aria-pressed='false'] { opacity: 0.75; }
       #loading { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #e8eee9; color: #253d38; font: 16px/1.6 system-ui, sans-serif; text-align: center; }
       #loading[hidden] { display: none; }
       #loading .panel { padding: 24px; }
@@ -33,6 +35,7 @@
       </div>
     </div>
     <div id="status"></div>
+    <button id="music" type="button" aria-pressed="false">♪ Music off</button>
     <a id="licenses" href="./THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">Licenses &amp; credits</a>
     <script type="module" src="/src/main.ts"></script>
   </body>

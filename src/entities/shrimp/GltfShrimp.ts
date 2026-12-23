@@ -5,9 +5,9 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { allJointNames, jointName, LEG_PAIRS, SIDES } from './joints';
 import type { ShrimpRigTemplate } from './ProceduralShrimp';
 
-/** Drop a model here (see docs/shrimp-model-spec.md) and it replaces the placeholder. */
+/** Drop a model here (see docs/shrimp-model-spec.md) and it replaces the procedural cherry shrimp. */
 export const SHRIMP_MODEL_URL = `${import.meta.env.BASE_URL}assets/shrimp/cherry.glb`;
-const TARGET_BODY_LENGTH = 0.022;
+export const GLTF_BODY_LENGTH = 0.022;
 
 export async function tryLoadGltfShrimp(url = SHRIMP_MODEL_URL): Promise<ShrimpRigTemplate | null> {
   const head = await fetch(url, { method: 'HEAD' }).catch(() => null);
@@ -21,7 +21,7 @@ export async function tryLoadGltfShrimp(url = SHRIMP_MODEL_URL): Promise<ShrimpR
   // Normalize: body length (excluding long antennae is up to the author) → 22mm, feet on y = 0.
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3());
-  const s = TARGET_BODY_LENGTH / Math.max(size.z, 1e-6);
+  const s = GLTF_BODY_LENGTH / Math.max(size.z, 1e-6);
   const root = new THREE.Group();
   root.name = 'shrimp';
   model.scale.setScalar(s);
@@ -38,7 +38,7 @@ export async function tryLoadGltfShrimp(url = SHRIMP_MODEL_URL): Promise<ShrimpR
 
   const names = new Set(allJointNames());
   for (const side of SIDES) {
-    for (let pair = 3; pair <= LEG_PAIRS; pair++) names.add(jointName.legTip(pair, side));
+    for (let pair = 1; pair <= LEG_PAIRS; pair++) names.add(jointName.legTip(pair, side));
   }
   const found = new Map<string, THREE.Object3D>();
   model.traverse((o) => {
