@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
+import { Music } from './audio/music';
 import { QUALITY, TANK, type QualityTier } from './config';
 import { apparentPosition, createCaustics, underwaterFog, waterParams } from './materials/water';
 import { Terrain } from './sim/terrain';
@@ -157,6 +158,8 @@ async function main() {
   lightF.add(lighting.room, 'intensity', 0, 2).name('room');
   lightF.add(renderer, 'toneMappingExposure', 0.2, 3).name('exposure');
   lightF.add(postParams.aoStrength, 'value', 0, 1).name('AO');
+  const music = new Music(document.getElementById('music') as HTMLButtonElement);
+  gui.addFolder('Sound').add(music, 'volume', 0, 1).name('music volume');
   gui.open();
 
   const onResize = () => {
@@ -194,7 +197,7 @@ async function main() {
   let frames = 0;
   let fpsTime = 0;
   const debug = { frames: 0, ready: false };
-  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, renderer, scene, waterParams, postParams, colony, terrain, camera, controls, setMode, watch, view };
+  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, music, renderer, scene, waterParams, postParams, colony, terrain, camera, controls, setMode, watch, view };
 
   const renderCaustics = createCaustics(renderer, quality.causticSize);
   // ?adaptive=off keeps the full resolution however slow the device is (screenshots, measurements).

@@ -30,6 +30,7 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 - **Hardscape and plants** — individually instanced soil pellets, stones, driftwood, Vallisneria, hairgrass and willow moss, all procedural.
 - **Shrimp anatomy** — overlapping abdominal plates, legs jointed from coxa to dactylus, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
 - **Shrimp motion** — feet stay planted until the body has moved on, claws pick at irregular intervals and carry food to the mouth, swimmerets beat in a metachronal wave, and antennae trail in the current. Shrimp walk in bursts, groom, climb stones, swim and escape backwards.
+- **Background music** — an endless ambient piece with pads, bell notes, murmuring water and bubbles, synthesized in the browser with Web Audio. It starts with the first click or key press; the button at the bottom left switches it off, and the choice is remembered.
 - **Post-processing** — GTAO, light shafts, bloom, TRAA, refraction and depth of field, switched by quality tier.
 - **Replaceable model** — drop a glTF at `public/assets/shrimp/cherry.glb` to replace the procedural cherry shrimp.
 
@@ -37,7 +38,7 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 
 The scene uses three.js `WebGPURenderer` for real-time rendering through WebGPU, with WebGL2 as a fallback. Materials are built with **TSL (Three.js Shading Language)**: shader nodes describe how light, surface color and procedural noise interact on the GPU.
 
-- **Water and glass:** Beer–Lambert absorption makes light fade and change color according to how far it travels through the water. Scattered light adds a subtle underwater tint, while reflective overlays provide glass and water-surface highlights. Procedural bump mapping gives the surface small ripples.
+- **Water and glass:** Beer–Lambert absorption makes light fade and change color according to how far it travels through the water. Scattered light adds a subtle underwater tint, while reflective overlays provide glass and water-surface highlights. Animated slopes bend the view through the surface into small ripples.
 - **Rocks, soil and wood:** soil is made of thousands of instanced pellets; noise functions generate their grit, mineral veins and wood grain. Physically based materials use roughness and surface normals to control how these surfaces catch the light.
 - **Shrimp:** each species has its own shell material. The cherry shrimp blends a photo-derived texture with procedural pigment, the Amano shrimp is almost entirely transmissive, with opaque organs visible inside, and the bee shrimp is mostly opaque with clear shell margins. Patterns live in rest-pose space and vary per individual.
 - **Finishing effects:** GTAO adds contact shading, bloom softens bright highlights, and TRAA blends information across frames to reduce jagged edges. Depth of field adds camera-focus blur at the high and medium quality tiers, and grows stronger as the camera moves closer. Neutral tone mapping converts the lighting into display colors.
