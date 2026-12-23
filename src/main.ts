@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
 import { QUALITY, TANK, type QualityTier } from './config';
-import { underwaterFog, waterParams } from './materials/water';
+import { apparentPosition, underwaterFog, waterParams } from './materials/water';
 import { Terrain } from './sim/terrain';
 import { createTank } from './scene/tank';
 import { createHardscape } from './scene/hardscape';
@@ -11,8 +11,8 @@ import { setupLighting } from './scene/lighting';
 import { ShrimpColony } from './entities/shrimp/ShrimpColony';
 import { SPECIES, SPECIES_IDS, type SpeciesId } from './entities/shrimp/species';
 import { shrimpLook } from './entities/shrimp/shrimpMaterials';
-import { createSuspendedParticles } from './entities/particles';
-import { createPipeline, postParams } from './post/pipeline';
+import { createSuspendedMatter } from './entities/particles';
+import { createPipeline, postParams, updateFocus } from './post/pipeline';
 
 const params = new URLSearchParams(location.search);
 const tier = (params.get('quality') as QualityTier) ?? 'high';
@@ -80,7 +80,7 @@ async function main() {
   scene.add(createPlants(terrain, quality.foliage));
   await loadingStage('Preparing the lighting…');
   const lighting = setupLighting(scene, renderer, quality);
-  scene.add(createSuspendedParticles(quality.particles));
+  scene.add(createSuspendedMatter(quality.particles, terrain));
 
   await loadingStage('Preparing the shrimp models and textures…');
   const colony = new ShrimpColony(terrain);
@@ -89,7 +89,7 @@ async function main() {
 
   await loadingStage('Preparing the water and visual effects…');
   // ?post=off renders the scene directly (debugging / very old GPUs).
-  const pipeline = params.get('post') === 'off' ? null : createPipeline(renderer, scene, camera, quality);
+  const pipeline = params.get('post') === 'off' ? null : createPipeline(renderer, scene, camera, lighting.top, quality);
 
   // --- Camera modes -----------------------------------------------------------
   const view = { mode: 'orbit' as 'orbit' | 'follow', follow: 0, autoFocus: true };
@@ -123,8 +123,8 @@ async function main() {
   camF.add(view, 'mode', ['orbit', 'follow']).listen().onChange(setMode);
   camF.add(view, 'autoFocus');
   camF.add(postParams.focusDistance, 'value', 0.02, 2).name('focus (m)').listen();
-  camF.add(postParams.focalLength, 'value', 0.01, 0.5).name('focal range');
-  camF.add(postParams.bokehScale, 'value', 0, 6).name('bokeh');
+  camF.add(postParams.focalLength, 'value', 0.01, 1).name('focal range').listen();
+  camF.add(postParams.bokeh, 'value', 0, 3).name('bokeh');
   const waterF = gui.addFolder('Water');
   waterF.add(waterParams.scatterDensity, 'value', 0, 8).name('turbidity');
   waterF.add(waterParams.absorption.value, 'x', 0, 6).name('absorb R');
@@ -133,6 +133,10 @@ async function main() {
   waterF.add(waterParams.causticStrength, 'value', 0, 1.5).name('caustics');
   waterF.add(waterParams.causticScale, 'value', 0.5, 8).name('caustic scale');
   waterF.add(waterParams.causticSpeed, 'value', 0, 2).name('caustic speed');
+  waterF.add(waterParams.shaftStrength, 'value', 0, 3).name('light shafts');
+  waterF.add(waterParams.refraction, 'value', 0, 1).name('refraction');
+  waterF.add(waterParams.shimmer, 'value', 0, 4).name('shimmer');
+  waterF.add(waterParams.particles, 'value', 0, 3).name('particles');
   const shrimpF = gui.addFolder('Shrimp');
   for (const id of SPECIES_IDS) {
     const { label } = SPECIES[id];
@@ -163,13 +167,15 @@ async function main() {
   // Tap a shrimp: it escapes with a tail flip. Drags (orbiting) are ignored.
   const down = new THREE.Vector2();
   const ndc = new THREE.Vector3();
+  const seen = new THREE.Vector3();
   renderer.domElement.addEventListener('pointerdown', (e) => down.set(e.clientX, e.clientY));
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 5) return;
     let best = 0.04;
     let hit: (typeof colony.shrimp)[number] | null = null;
     for (const s of colony.shrimp) {
-      ndc.copy(s.object.position).setY(s.object.position.y + s.brain.length * 0.2).project(camera);
+      seen.copy(s.object.position).setY(s.object.position.y + s.brain.length * 0.2);
+      apparentPosition(seen, camera.position, ndc).project(camera);
       if (ndc.z > 1) continue;
       const d = Math.hypot(((ndc.x + 1) / 2 - e.clientX / innerWidth) * camera.aspect, (1 - ndc.y) / 2 - e.clientY / innerHeight);
       const reach = Math.max(0.025, (s.brain.length * 0.6) / camera.position.distanceTo(s.object.position));
@@ -186,12 +192,12 @@ async function main() {
   let frames = 0;
   let fpsTime = 0;
   const debug = { frames: 0, ready: false };
-  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, colony, terrain, camera, controls, setMode, watch, view };
+  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, waterParams, postParams, colony, terrain, camera, controls, setMode, watch, view };
 
   await loadingStage('Rendering the first frame…');
   colony.update(0);
   controls.update(0);
-  if (view.autoFocus) postParams.focusDistance.value = camera.position.distanceTo(controls.target);
+  updateFocus(camera, controls.target, view.autoFocus);
   if (pipeline) pipeline.render();
   else renderer.render(scene, camera);
   await paintLoading();
@@ -212,9 +218,7 @@ async function main() {
       }
     }
     controls.update(dt);
-    if (view.autoFocus) {
-      postParams.focusDistance.value = camera.position.distanceTo(controls.target);
-    }
+    updateFocus(camera, controls.target, view.autoFocus);
 
     if (pipeline) pipeline.render();
     else renderer.render(scene, camera);

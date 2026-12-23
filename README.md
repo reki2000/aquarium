@@ -24,11 +24,13 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 
 ## Features
 
-- **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), reflective glass and water surface.
+- **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), and Snell refraction at the glass and the rippled surface. Seen from below, the surface mirrors the tank beyond the critical angle.
+- **Light shafts** — beams scattered by the water, ray-marched against the lamp's shadow map so plants, wood and rocks cut into them.
+- **Suspended matter** — drifting dust and flakes that light up inside the beams, plus rising oxygen bubbles. Specks off the focal plane widen into lens bokeh.
 - **Hardscape and plants** — individually instanced soil pellets, stones, driftwood, Vallisneria, hairgrass and willow moss, all procedural.
 - **Shrimp anatomy** — overlapping abdominal plates, legs jointed from coxa to dactylus, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
 - **Shrimp motion** — feet stay planted until the body has moved on, claws pick at irregular intervals and carry food to the mouth, swimmerets beat in a metachronal wave, and antennae trail in the current. Shrimp walk in bursts, groom, climb stones, swim and escape backwards.
-- **Post-processing** — GTAO, bloom, TRAA and depth of field, switched by quality tier.
+- **Post-processing** — GTAO, light shafts, bloom, TRAA, refraction and depth of field, switched by quality tier.
 - **Replaceable model** — drop a glTF at `public/assets/shrimp/cherry.glb` to replace the procedural cherry shrimp.
 
 ## Rendering techniques
@@ -38,7 +40,7 @@ The scene uses three.js `WebGPURenderer` for real-time rendering through WebGPU,
 - **Water and glass:** Beer–Lambert absorption makes light fade and change color according to how far it travels through the water. Scattered light adds a subtle underwater tint, while reflective overlays provide glass and water-surface highlights. Procedural bump mapping gives the surface small ripples.
 - **Rocks, soil and wood:** soil is made of thousands of instanced pellets; noise functions generate their grit, mineral veins and wood grain. Physically based materials use roughness and surface normals to control how these surfaces catch the light.
 - **Shrimp:** each species has its own shell material. The cherry shrimp blends a photo-derived texture with procedural pigment, the Amano shrimp is almost entirely transmissive, with opaque organs visible inside, and the bee shrimp is mostly opaque with clear shell margins. Patterns live in rest-pose space and vary per individual.
-- **Finishing effects:** GTAO adds contact shading, bloom softens bright highlights, and TRAA blends information across frames to reduce jagged edges. Depth of field adds camera-focus blur at the high quality tier. Neutral tone mapping converts the lighting into display colors.
+- **Finishing effects:** GTAO adds contact shading, bloom softens bright highlights, and TRAA blends information across frames to reduce jagged edges. Depth of field adds camera-focus blur at the high and medium quality tiers, and grows stronger as the camera moves closer. Neutral tone mapping converts the lighting into display colors.
 
 The quality tiers adjust shadows, particle counts and optional effects to balance detail with rendering cost. See [the rendering pipeline](src/post/pipeline.ts) and [materials](src/materials/) for the implementation.
 
@@ -64,13 +66,13 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 
 | Parameter | Values | Description |
 |---|---|---|
-| `quality` | `high` (default) / `medium` / `low` | Shadow resolution, AO, DOF, bloom, particle count |
+| `quality` | `high` (default) / `medium` / `low` | Shadow resolution, AO, DOF, bloom, light shaft samples, particle count |
 | `backend` | `webgl` | Force the WebGL2 backend |
 | `cherry`, `amano`, `bee` | number | Number of each species (defaults 9, 4, 8) |
 | `shrimp` | number | Total number, shared equally between the species |
 | `post` | `off` | Disable post-processing |
 
-The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics and lighting.
+The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics, light shafts, refraction, shimmer, particles, blur and lighting.
 
 ## Custom shrimp model
 

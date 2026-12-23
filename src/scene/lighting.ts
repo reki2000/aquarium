@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TANK, type QualitySettings } from '../config';
-import { causticLightColor } from '../materials/water';
+import { causticLightColor, shaftOrigin } from '../materials/water';
 
 export interface Lighting {
   top: THREE.SpotLight;
@@ -18,6 +18,7 @@ export function setupLighting(scene: THREE.Scene, renderer: THREE.WebGPURenderer
   // Aquarium LED: a wide warm-white spot above the tank projecting animated caustics.
   const top = new THREE.SpotLight(0xfff6ea, 9.5, 0, 0.52, 0.6, 1.2);
   top.position.set(0, TANK.height + 0.42, 0.02);
+  shaftOrigin.value.copy(top.position);
   top.target.position.set(0, 0, 0);
   top.castShadow = true;
   top.shadow.mapSize.setScalar(quality.shadowMapSize);
