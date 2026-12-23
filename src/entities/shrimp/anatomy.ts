@@ -30,6 +30,14 @@ class Builder {
   sw: number[] = [];
   idx: number[] = [];
 
+  /** `coarse` builds the light version used for distant shrimp and for shadows. */
+  constructor(readonly coarse = false) {}
+
+  /** Number of subdivisions, reduced in the light version but never below `least`. */
+  steps(n: number, least: number, share = 0.4) {
+    return this.coarse ? Math.min(n, Math.max(least, Math.round(n * share))) : n;
+  }
+
   vertex(p: THREE.Vector3, u: number, v: number, skin: [number, number, number]) {
     this.pos.push(p.x, p.y, p.z);
     this.uv.push(u, v);
@@ -51,6 +59,8 @@ class Builder {
 
   /** Round tube along a path. uv = (0..1 along, `tag`). */
   tube(path: (u: number) => THREE.Vector3, radius: (u: number) => number, rows: number, n: number, skin: Skin, tag = 0) {
+    rows = this.steps(rows, 2);
+    n = this.steps(n, 4, 0.5);
     const base = this.pos.length / 3;
     const t = V(0, 0, 0);
     const side = V(0, 0, 0);
@@ -84,8 +94,8 @@ class Builder {
   leaf(origin: THREE.Vector3, along: THREE.Vector3, across: THREE.Vector3, len: number, width: number, bone: number, bend = 0) {
     const base = this.pos.length / 3;
     const normal = V(0, 0, 0).crossVectors(along, across).normalize();
-    const rows = 12;
-    const cols = 7;
+    const rows = this.steps(12, 5);
+    const cols = this.steps(7, 3);
     for (let r = 0; r <= rows; r++) {
       const u = r / rows;
       const w = width * Math.pow(Math.sin(Math.PI * Math.min(0.985, 0.08 + 0.92 * Math.pow(u, 0.8))), 0.62);
@@ -100,6 +110,8 @@ class Builder {
   }
 
   ellipsoid(c: THREE.Vector3, r: THREE.Vector3, bone: number, tag = 0, rows = 10, n = 16) {
+    rows = this.steps(rows, 4);
+    n = this.steps(n, 6);
     const base = this.pos.length / 3;
     for (let i = 0; i <= rows; i++) {
       const th = (i / rows) * Math.PI;
@@ -168,13 +180,13 @@ function knee(hip: THREE.Vector3, foot: THREE.Vector3, upper: number, lower: num
   return hip.clone().addScaledVector(axis, along).addScaledVector(b, h);
 }
 
-export function buildAnatomy(def: SpeciesDef): Anatomy {
+export function buildAnatomy(def: SpeciesDef, coarse = false): Anatomy {
   const L = def.length;
   const rand = mulberry32(def.id.length * 977 + 5);
   const joints: JointDef[] = [];
   const joint = (name: string, parent: number, at: THREE.Vector3) => joints.push({ name, parent, at: at.clone() }) - 1;
   const b: Record<Role, Builder> = {
-    organ: new Builder(), shell: new Builder(), limb: new Builder(), fan: new Builder(), eye: new Builder(), eggs: new Builder(),
+    organ: new Builder(coarse), shell: new Builder(coarse), limb: new Builder(coarse), fan: new Builder(coarse), eye: new Builder(coarse), eggs: new Builder(coarse),
   };
 
   /** Point on the body: t 0 dorsal → 1 ventral, side -1..1. */
@@ -193,8 +205,8 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
 
   // --- Exoskeleton: overlapping plates --------------------------------------------------------
   const plate = (s0: number, s1: number, bone: number, grow: (u: number, t: number) => number, lobe: (u: number, t: number) => number, carapace = false) => {
-    const rows = Math.max(9, Math.round((s1 - s0) * 130));
-    const n = 48;
+    const rows = b.shell.steps(Math.max(9, Math.round((s1 - s0) * 130)), 5);
+    const n = b.shell.steps(48, 20);
     const base = b.shell.pos.length / 3;
     for (let r = 0; r <= rows; r++) {
       const u = r / rows;
@@ -237,7 +249,7 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   {
     const base = b.shell.pos.length / 3;
     const s1 = 0.2;
-    const rows = 44;
+    const rows = b.shell.steps(44, 15);
     const root = surf(s1, 0).y / L;
     const orbit = surf(0.125, 0).y / L;
     for (let r = 0; r <= rows; r++) {
@@ -306,9 +318,10 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
     const sx = sideSign(s);
     const from = surf(0.135, 0.42, sx * 0.35);
     const to = V(sx * 0.029 * L, (surf(0.12, 0.3).y / L + 0.002) * L, (PIVOT - 0.112) * L);
+    const stalk = b.shell.uv.length;
     b.shell.tube((u) => from.clone().lerp(to, u), (u) => (0.008 + 0.005 * u) * L, 5, 12, rigid(body));
     // Eye stalks take the shell color of the head.
-    for (let k = b.shell.uv.length - (6 * 12 + 2) * 2; k < b.shell.uv.length; k += 2) { b.shell.uv[k] = 0.13; b.shell.uv[k + 1] = 0.6; }
+    for (let k = stalk; k < b.shell.uv.length; k += 2) { b.shell.uv[k] = 0.13; b.shell.uv[k + 1] = 0.6; }
     b.eye.ellipsoid(to.clone().add(V(sx * 0.004 * L, 0.001 * L, 0.002 * L)), V(0.0155 * L, 0.0162 * L, 0.0162 * L), body, 0, 18, 28);
   }
 
@@ -352,7 +365,7 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   // --- Thoracic legs --------------------------------------------------------------------------------
   const R = def.legRadius * L;
   const bristle = (at: THREE.Vector3, dir: THREE.Vector3, len: number, bone: number) =>
-    b.limb.tube((u) => at.clone().addScaledVector(dir, u * len), (u) => R * 0.13 * (1.05 - u), 1, 3, rigid(bone), 4);
+    !coarse && b.limb.tube((u) => at.clone().addScaledVector(dir, u * len), (u) => R * 0.13 * (1.05 - u), 1, 3, rigid(bone), 4);
   // Coxae sit side by side on the sternum, in the hind half of the carapace. Pairs 3-5 leave the shell at 0.83, 0.90
   // and 0.98 of the carapace length in the reference photo; pairs 1-2 are hidden there and placed by eye.
   const hipS = [0.262, 0.293, 0.325, 0.362, 0.392];

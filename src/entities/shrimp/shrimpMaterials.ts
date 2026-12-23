@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, bumpMap, dot, float, floor, fract, hash, mix, mx_noise_float, mx_worley_noise_float,
+  abs, attribute, dot, float, floor, fract, hash, mix, mx_noise_float, mx_worley_noise_float,
   normalView, positionViewDirection, pow, sin, smoothstep, texture, uniform, uv, vec2, vec3,
 } from 'three/tsl';
 import type { Role } from './anatomy';
@@ -190,7 +190,6 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
   shell.thicknessColorNode = scatter;
   shell.clearcoat = 0.35;
   shell.clearcoatRoughness = 0.18;
-  shell.normalNode = bumpMap(n01(q, 60).mul(0.6).add(n01(q, 150).mul(0.4)), float(0.00035 * (SPECIES[id].length / 0.026)));
   if (transmission) {
     shell.transmissionNode = transmission;
     // Muscle scatters what shines through, hence a blurred rather than a lens-like view of the background.

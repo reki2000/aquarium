@@ -24,7 +24,8 @@ page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 
 // SHOT_QUERY appends URL params to every shot, e.g. SHOT_QUERY='quality=low&backend=webgl'.
-const q = process.env.SHOT_QUERY ? `?${process.env.SHOT_QUERY}` : '';
+// Headless rendering is slow, so keep the page from lowering its resolution.
+const q = `?adaptive=off${process.env.SHOT_QUERY ? `&${process.env.SHOT_QUERY}` : ''}`;
 const tag = process.env.SHOT_QUERY ? `-${process.env.SHOT_QUERY.replace(/[^a-z0-9]+/gi, '_')}` : '';
 /** Side-on close-up of one individual (use with freeze in SHOT_QUERY so it stays in frame). */
 const portrait = (species) => `(() => {

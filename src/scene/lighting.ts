@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TANK, type QualitySettings } from '../config';
+import { SHADOW_LAYER } from '../entities/shrimp/ProceduralShrimp';
 import { causticLightColor, shaftOrigin } from '../materials/water';
 
 export interface Lighting {
@@ -27,6 +28,10 @@ export function setupLighting(scene: THREE.Scene, renderer: THREE.WebGPURenderer
   top.shadow.bias = -0.0004;
   top.shadow.normalBias = 0.0006;
   top.shadow.radius = 3;
+  top.shadow.camera.layers.enable(SHADOW_LAYER);
+  // Rendered on request, less often than the picture (see main.ts).
+  top.shadow.autoUpdate = false;
+  top.shadow.needsUpdate = true;
   // SpotLightNode calls colorNode(lightProjectionUV) and multiplies the light color by it.
   (top as unknown as { colorNode: unknown }).colorNode = causticLightColor;
   scene.add(top, top.target);

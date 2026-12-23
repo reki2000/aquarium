@@ -2,12 +2,14 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
 import { QUALITY, TANK, type QualityTier } from './config';
-import { apparentPosition, underwaterFog, waterParams } from './materials/water';
+import { apparentPosition, createCaustics, underwaterFog, waterParams } from './materials/water';
 import { Terrain } from './sim/terrain';
 import { createTank } from './scene/tank';
 import { createHardscape } from './scene/hardscape';
 import { createPlants } from './scene/plants';
 import { setupLighting } from './scene/lighting';
+import { updateDetail } from './scene/detail';
+import { FramePacer } from './util/pacing';
 import { ShrimpColony } from './entities/shrimp/ShrimpColony';
 import { SPECIES, SPECIES_IDS, type SpeciesId } from './entities/shrimp/species';
 import { shrimpLook } from './entities/shrimp/shrimpMaterials';
@@ -192,20 +194,35 @@ async function main() {
   let frames = 0;
   let fpsTime = 0;
   const debug = { frames: 0, ready: false };
-  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, waterParams, postParams, colony, terrain, camera, controls, setMode, watch, view };
+  (window as unknown as { __aqualium: unknown }).__aqualium = { debug, renderer, scene, waterParams, postParams, colony, terrain, camera, controls, setMode, watch, view };
+
+  const renderCaustics = createCaustics(renderer, quality.causticSize);
+  // ?adaptive=off keeps the full resolution however slow the device is (screenshots, measurements).
+  const pacer = new FramePacer(params.get('adaptive') === 'off' ? null : (scale) => {
+    renderer.setPixelRatio(quality.pixelRatio * scale);
+  });
+  const refresh = (all: boolean) => {
+    camera.updateMatrixWorld();
+    updateDetail(camera, innerHeight * renderer.getPixelRatio());
+    if (all || pacer.due('shadow')) lighting.top.shadow.needsUpdate = true;
+    if (all || pacer.due('caustics')) renderCaustics();
+  };
 
   await loadingStage('Rendering the first frame…');
   colony.update(0);
   controls.update(0);
   updateFocus(camera, controls.target, view.autoFocus);
+  refresh(true);
   if (pipeline) pipeline.render();
   else renderer.render(scene, camera);
   await paintLoading();
   loading.hidden = true;
 
   renderer.setAnimationLoop((timestamp) => {
+    if (!pacer.begin(timestamp)) return;
     clock.update(timestamp);
-    const dt = Math.min(clock.getDelta(), 1 / 20);
+    const elapsed = clock.getDelta();
+    const dt = Math.min(elapsed, 1 / 20);
     // ?freeze keeps the shrimp still (inspection / screenshots) while rendering continues.
     colony.update(frozen ? 0 : dt);
 
@@ -220,12 +237,13 @@ async function main() {
     controls.update(dt);
     updateFocus(camera, controls.target, view.autoFocus);
 
+    refresh(false);
     if (pipeline) pipeline.render();
     else renderer.render(scene, camera);
 
     frames++;
     debug.frames++;
-    fpsTime += dt;
+    fpsTime += elapsed;
     if (fpsTime > 0.5) {
       status.textContent = `${backend} · ${tier} · ${(frames / fpsTime).toFixed(0)} fps · ${SPECIES_IDS.map((id) => `${SPECIES[id].label} ${colony.count(id)}`).join(', ')} (${colony.source}) · tank ${TANK.width * 100}cm`;
       frames = 0;

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { buildAnatomy, type Anatomy, type Role } from './anatomy';
 import { getShrimpMaterials } from './shrimpMaterials';
 import { SPECIES, type SpeciesId } from './species';
+import { onDetail } from '../../scene/detail';
 
 export interface ShrimpRigTemplate {
   root: THREE.Object3D;
@@ -19,16 +20,24 @@ export interface ShrimpIndividual {
   berried: boolean;
 }
 
-const anatomies = new Map<SpeciesId, Anatomy>();
+/** Length on screen (px) above which the detailed meshes are used, and the margin against flickering between the two. */
+const DETAIL_PIXELS = 170;
+const DETAIL_MARGIN = 1.15;
+/** Layer seen by the lamp only (see setupLighting). */
+export const SHADOW_LAYER = 1;
+
+/** Detailed and coarse anatomy; both have the same skeleton. */
+const anatomies = new Map<SpeciesId, [Anatomy, Anatomy]>();
 function getAnatomy(id: SpeciesId) {
   let a = anatomies.get(id);
-  if (!a) anatomies.set(id, (a = buildAnatomy(SPECIES[id])));
+  if (!a) anatomies.set(id, (a = [buildAnatomy(SPECIES[id]), buildAnatomy(SPECIES[id], true)]));
   return a;
 }
 
 /** Instantiate one shrimp: its own skeleton, with geometry and materials shared by the species. */
 export function createProceduralShrimp(id: SpeciesId, look: ShrimpIndividual): ShrimpRigTemplate {
-  const { joints, geometry } = getAnatomy(id);
+  const levels = getAnatomy(id);
+  const { joints } = levels[0];
   const mats = getShrimpMaterials(id);
   const root = new THREE.Group();
   root.name = 'shrimp';
@@ -43,19 +52,35 @@ export function createProceduralShrimp(id: SpeciesId, look: ShrimpIndividual): S
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
 
-  for (const role of Object.keys(geometry) as Role[]) {
-    if (role === 'eggs' && !look.berried) continue;
-    if (role === 'organ' && !mats.organ) continue;
+  // Bounds of the rest pose would miss a curled or swimming shrimp; this sphere holds every pose and the antennae.
+  const reach = new THREE.Sphere(new THREE.Vector3(0, 0, SPECIES[id].length * 0.2), SPECIES[id].length * 1.7);
+  const meshes = levels.map(({ geometry }, level) => (Object.keys(geometry) as Role[]).flatMap((role) => {
+    if ((role === 'eggs' && !look.berried) || (role === 'organ' && !mats.organ)) return [];
     const m = new THREE.SkinnedMesh(geometry[role], mats[role]!);
     m.name = `shrimp-${role}`;
     m.userData.look = look;
-    m.castShadow = role === 'shell' || role === 'limb' || role === 'eggs';
     m.receiveShadow = role !== 'organ';
-    // Bounds are of the rest pose; a curled or swimming shrimp leaves them, so skip culling.
-    m.frustumCulled = false;
+    // Shadows always come from the coarse meshes, which the camera sees only from afar.
+    m.castShadow = level === 1 && (role === 'shell' || role === 'limb' || role === 'eggs');
+    if (m.castShadow) m.layers.enable(SHADOW_LAYER);
     root.add(m);
     m.bind(skeleton, new THREE.Matrix4());
-  }
+    m.boundingSphere = reach;
+    return [m];
+  }));
+  let near = false;
+  const at = new THREE.Vector3();
+  const stop = onDetail((camera, pixels) => {
+    const size = pixels(SPECIES[id].length * root.scale.x, Math.max(0.01, camera.distanceTo(root.getWorldPosition(at))));
+    near = size > DETAIL_PIXELS * (near ? 1 / DETAIL_MARGIN : DETAIL_MARGIN);
+    for (const m of meshes[0]) m.visible = near;
+    for (const m of meshes[1]) {
+      if (near) m.layers.disable(0);
+      else m.layers.enable(0);
+      m.visible = !near || m.castShadow;
+    }
+  });
+  root.addEventListener('removed', stop);
   const byName = new Map(bones.map((o) => [o.name, o]));
   return { root, resolve: (name) => byName.get(name) };
 }

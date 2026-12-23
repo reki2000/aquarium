@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, bumpMap, cameraPosition, cos, exp, float, length, max, min, mix, mx_fractal_noise_float,
-  cameraProjectionMatrix, cameraViewMatrix, mrt, normalize, output, positionWorld, pow, reflect, sin, smoothstep, time,
-  uniform, vec2, vec3, vec4, viewportSharedTexture,
+  Fn, abs, cameraPosition, cos, exp, float, length, max, min, mix,
+  cameraProjectionMatrix, cameraViewMatrix, mrt, normalize, output, positionWorld, pow, reflect, sin, smoothstep, texture, time,
+  uniform, uv, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl';
 import { TANK, WATER_BOX } from '../config';
 
@@ -130,17 +130,34 @@ const causticPattern = Fn(([uvIn, t]: [any, any]) => {
   return pow(abs(c), 8.0);
 });
 
-/**
- * Projected light color for the top spot light (SpotLight.colorNode). Slight RGB
- * offsets fake the dispersion visible in real aquarium caustics.
- */
+/** One tile of the animated caustic pattern. It is the same for every lit surface, so it is computed once and reused. */
+const causticTile = new THREE.RenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+causticTile.texture.wrapS = causticTile.texture.wrapT = THREE.RepeatWrapping;
+causticTile.texture.anisotropy = 4;
+causticTile.texture.name = 'caustics';
+
+/** Returns a function that renders the current state of the pattern. */
+export function createCaustics(renderer: THREE.WebGPURenderer, size: number) {
+  causticTile.setSize(size, size);
+  const material = new THREE.NodeMaterial();
+  material.fragmentNode = Fn(() => {
+    const t = time.mul(waterParams.causticSpeed);
+    // Slight RGB offsets fake the dispersion visible in real aquarium caustics.
+    return vec4(causticPattern(uv().add(vec2(0.0035, 0)), t), causticPattern(uv(), t), causticPattern(uv().sub(vec2(0.0035, 0)), t), 1);
+  })();
+  const quad = new THREE.QuadMesh(material);
+  quad.name = 'caustics';
+  return () => {
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(causticTile);
+    quad.render(renderer);
+    renderer.setRenderTarget(target);
+  };
+}
+
+/** Projected light color for the top spot light (SpotLight.colorNode). */
 export const causticLightColor = Fn(([lightCoord]: [any]) => {
-  const uv = lightCoord.xy.mul(waterParams.causticScale);
-  const t = time.mul(waterParams.causticSpeed);
-  const r = causticPattern(uv.add(vec2(0.0035, 0)), t);
-  const g = causticPattern(uv, t);
-  const b = causticPattern(uv.sub(vec2(0.0035, 0)), t);
-  const caustic = vec3(r, g, b);
+  const caustic = texture(causticTile.texture, lightCoord.xy.mul(waterParams.causticScale)).rgb;
   // Keep a diffuse floor so the light does not become a pure web pattern.
   const lit = caustic.mul(2.4).add(0.45);
   return mix(vec3(1), lit, waterParams.causticStrength);
@@ -204,9 +221,6 @@ export function createSurfaceMirrorMaterial() {
 export function createWaterSurfaceMaterial() {
   const m = createReflectiveOverlayMaterial({ roughness: 0.02, darken: 0.06 });
   m.ior = 1.333;
-  const p = positionWorld.xz.mul(38);
-  const wave = mx_fractal_noise_float(vec3(p.x, p.y, time.mul(0.35)), 3, 2.0, 0.5);
-  m.normalNode = bumpMap(wave, float(0.012));
   return m;
 }
 

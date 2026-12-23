@@ -19,6 +19,8 @@ export type QualityTier = 'high' | 'medium' | 'low';
 export interface QualitySettings {
   pixelRatio: number;
   shadowMapSize: number;
+  /** Resolution of the shared caustic pattern. */
+  causticSize: number;
   ao: boolean;
   dof: boolean;
   bloom: boolean;
@@ -33,7 +35,7 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  high: { pixelRatio: Math.min(window.devicePixelRatio, 2), shadowMapSize: 2048, ao: true, dof: true, bloom: true, particles: 2600, shaftSteps: 18, shaftScale: 0.5, granule: 0.0027, foliage: 1 },
-  medium: { pixelRatio: 1, shadowMapSize: 1024, ao: true, dof: true, bloom: true, particles: 1400, shaftSteps: 12, shaftScale: 0.5, granule: 0.0031, foliage: 0.7 },
-  low: { pixelRatio: 0.75, shadowMapSize: 512, ao: false, dof: false, bloom: false, particles: 500, shaftSteps: 8, shaftScale: 0.4, granule: 0.0048, foliage: 0.4 },
+  high: { pixelRatio: Math.min(window.devicePixelRatio, 2), shadowMapSize: 2048, causticSize: 1024, ao: true, dof: true, bloom: true, particles: 2600, shaftSteps: 18, shaftScale: 0.5, granule: 0.0027, foliage: 1 },
+  medium: { pixelRatio: 1, shadowMapSize: 1024, causticSize: 512, ao: true, dof: true, bloom: true, particles: 1400, shaftSteps: 12, shaftScale: 0.5, granule: 0.0031, foliage: 0.7 },
+  low: { pixelRatio: 0.75, shadowMapSize: 512, causticSize: 512, ao: false, dof: false, bloom: false, particles: 500, shaftSteps: 8, shaftScale: 0.4, granule: 0.0048, foliage: 0.4 },
 };

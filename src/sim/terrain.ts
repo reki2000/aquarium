@@ -35,6 +35,8 @@ export class Terrain {
   private nx = Math.round(TANK.width / CELL) + 1;
   private nz = Math.round(TANK.depth / CELL) + 1;
   private stone = new Float32Array(this.nx * this.nz).fill(-1);
+  /** Soil and stones combined, baked once the stones are in place. */
+  private ground: Float32Array | null = null;
   private noise = new SimplexNoise(7);
 
   /** Inner walkable bounds (x/z), inset from the glass. */
@@ -63,13 +65,18 @@ export class Terrain {
 
   /** Height of whatever a shrimp stands on at x/z: soil or the top of a stone. */
   surface(x: number, z: number): number {
-    const soil = this.height(x, z);
     const fx = clamp((x + TANK.width / 2) / CELL, 0, this.nx - 1.001);
     const fz = clamp((z + TANK.depth / 2) / CELL, 0, this.nz - 1.001);
     const i = Math.floor(fx);
     const k = Math.floor(fz);
     const u = fx - i;
     const v = fz - k;
+    const g = this.ground;
+    if (g) {
+      const c = k * this.nx + i;
+      return (g[c] * (1 - u) + g[c + 1] * u) * (1 - v) + (g[c + this.nx] * (1 - u) + g[c + this.nx + 1] * u) * v;
+    }
+    const soil = this.height(x, z);
     const at = (a: number, b: number) => Math.max(soil, this.stone[b * this.nx + a]);
     return (at(i, k) * (1 - u) + at(i + 1, k) * u) * (1 - v) + (at(i, k + 1) * (1 - u) + at(i + 1, k + 1) * u) * v;
   }
@@ -81,6 +88,7 @@ export class Terrain {
 
   /** Call once after every stone has been added. */
   findPerches() {
+    this.ground = this.stone.map((stone, c) => Math.max(stone, this.height((c % this.nx) * CELL - TANK.width / 2, Math.floor(c / this.nx) * CELL - TANK.depth / 2)));
     for (let k = 4; k < this.nz - 4; k += 4) {
       for (let i = 4; i < this.nx - 4; i += 4) {
         const x = i * CELL - TANK.width / 2;

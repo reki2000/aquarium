@@ -42,7 +42,7 @@ The scene uses three.js `WebGPURenderer` for real-time rendering through WebGPU,
 - **Shrimp:** each species has its own shell material. The cherry shrimp blends a photo-derived texture with procedural pigment, the Amano shrimp is almost entirely transmissive, with opaque organs visible inside, and the bee shrimp is mostly opaque with clear shell margins. Patterns live in rest-pose space and vary per individual.
 - **Finishing effects:** GTAO adds contact shading, bloom softens bright highlights, and TRAA blends information across frames to reduce jagged edges. Depth of field adds camera-focus blur at the high and medium quality tiers, and grows stronger as the camera moves closer. Neutral tone mapping converts the lighting into display colors.
 
-The quality tiers adjust shadows, particle counts and optional effects to balance detail with rendering cost. See [the rendering pipeline](src/post/pipeline.ts) and [materials](src/materials/) for the implementation.
+To save work, soil pellets and shrimp switch to coarser meshes when small on screen, shadows and the shared caustic pattern refresh about 30 times per second, and drawing is capped at roughly 60 fps. The quality tiers adjust shadows, particle counts and optional effects to balance detail with rendering cost. See [the rendering pipeline](src/post/pipeline.ts) and [materials](src/materials/) for the implementation.
 
 ## Getting started
 
@@ -67,6 +67,7 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 | Parameter | Values | Description |
 |---|---|---|
 | `quality` | `high` (default) / `medium` / `low` | Shadow resolution, AO, DOF, bloom, light shaft samples, particle count |
+| `adaptive` | `off` | Keep the full resolution. By default it is lowered in steps while the frame rate stays below about 40 fps |
 | `backend` | `webgl` | Force the WebGL2 backend |
 | `cherry`, `amano`, `bee` | number | Number of each species (defaults 9, 4, 8) |
 | `shrimp` | number | Total number, shared equally between the species |
