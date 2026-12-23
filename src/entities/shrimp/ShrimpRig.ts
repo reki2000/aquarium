@@ -108,7 +108,7 @@ export class ShrimpRig {
         const ph = this.pleo + pair * 1.05;
         // Fast power stroke backwards, slower recovery with the paddle folded forward.
         const stroke = Math.sin(ph + 0.45 * Math.sin(ph));
-        const tuck = -0.75 * (1 - this.fanning); // folded against the belly at rest
+        const tuck = -2.7 * (1 - this.fanning); // folded against the belly at rest
         j.set(jointName.pleopod(pair, side), tuck * 0.5 + 0.1 + stroke * (0.05 + 0.62 * this.fanning), 0, sx * 0.08 * this.fanning * Math.cos(ph));
       }
     }
@@ -192,7 +192,7 @@ export class ShrimpRig {
       this.object.worldToLocal(_t);
       _t.y = clamp(_t.y, c.rest.y - 0.05 * L, c.rest.y + 0.05 * L) + lifted;
       _t.z -= smoothstep(0.2, 0.45, u) * 0.012 * L;
-      _v.set(sx * 0.008 * L, c.rest.y + 0.092 * L, c.rest.z - (c.pair === 1 ? 0.012 : -0.012) * L);
+      _v.set(sx * 0.008 * L, c.rest.y + 0.078 * L, c.rest.z - (c.pair === 1 ? 0.004 : -0.012) * L);
       _t.lerp(_v, toMouth);
       if (s.groom > 0.001) {
         // Grooming: draw an antenna or the eye region through the brushes.

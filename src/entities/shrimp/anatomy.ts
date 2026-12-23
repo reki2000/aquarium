@@ -71,6 +71,13 @@ class Builder {
       }
     }
     this.stitch(base, rows, n, true);
+    // Close both ends so that no joint shows a hollow tube.
+    const first = this.vertex(path(0), 0, tag, skin(0));
+    const last = this.vertex(path(1), 1, tag, skin(1));
+    for (let k = 0; k < n; k++) {
+      const next = (k + 1) % n;
+      this.idx.push(first, base + next, base + k, last, base + rows * n + k, base + rows * n + next);
+    }
   }
 
   /** Thin leaf (antennal scale, uropod, pleopod): `along` × `across` frame with a rounded outline. */
@@ -142,7 +149,13 @@ function sampleProfile(def: SpeciesDef, s: number) {
     const k3 = k2 * k;
     return (2 * k3 - 3 * k2 + 1) * p1[c] + (k3 - 2 * k2 + k) * h * m1 + (3 * k2 - 2 * k3) * p2[c] + (k3 - k2) * h * m2;
   };
-  return { top: at(1), bottom: at(2), half: at(3) };
+  // The photo the profile was fitted to shows an egg-carrying female; a normal animal is considerably slimmer,
+  // laterally compressed, and tapers steadily from the third abdominal segment.
+  const top = at(1) - def.crouch;
+  const bottom = at(2) - def.crouch;
+  const taper = 1 - 0.1 * smooth(s, 0.45, 0.72);
+  const cut = (top - bottom) * (1 - def.slim * taper);
+  return { top: top - cut * 0.62, bottom: bottom + cut * 0.38, half: at(3) * (def.slim - 0.06) * taper };
 }
 
 /** Knee position for a two-segment limb bending towards `bend`. */
@@ -169,7 +182,7 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   const surf = (s: number, t: number, side = 0) => {
     const p = sampleProfile(def, s);
     const v = Math.abs(1 - 2 * t);
-    return V(side * p.half * Math.pow(Math.max(0, 1 - Math.pow(v, 2.3)), 1 / 2.3) * L, (p.top + (p.bottom - p.top) * t) * L, (PIVOT - s) * L);
+    return V(side * p.half * Math.pow(Math.max(0, 1 - Math.pow(v, 2.1)), 1 / 2.1) * L, (p.top + (p.bottom - p.top) * t) * L, (PIVOT - s) * L);
   };
   const rigid = (bone: number): Skin => () => [bone, bone, 0];
 
@@ -180,22 +193,24 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   const telson = joint(jointName.telson, abdomen[ABDOMEN_SEGMENTS - 1], surf(ABDOMEN[ABDOMEN_SEGMENTS], 0.5));
 
   // --- Exoskeleton: overlapping plates --------------------------------------------------------
-  const plate = (s0: number, s1: number, bone: number, grow: (u: number, t: number) => number, lobe: (u: number, t: number) => number, closeFront = false) => {
+  const plate = (s0: number, s1: number, bone: number, grow: (u: number, t: number) => number, lobe: (u: number, t: number) => number, carapace = false) => {
     const rows = Math.max(9, Math.round((s1 - s0) * 130));
-    const n = 40;
+    const n = 48;
     const base = b.shell.pos.length / 3;
     for (let r = 0; r <= rows; r++) {
       const u = r / rows;
       for (let k = 0; k < n; k++) {
         const phi = (k / n) * Math.PI * 2;
-        const t = 0.5 - 0.5 * Math.sign(Math.cos(phi)) * Math.pow(Math.abs(Math.cos(phi)), 2 / 2.3);
+        const t = 0.5 - 0.5 * Math.sign(Math.cos(phi)) * Math.pow(Math.abs(Math.cos(phi)), 2 / 2.1);
         const s = Math.min(0.999, s0 + (s1 - s0) * u + lobe(u, t));
         const p = sampleProfile(def, s);
         const cy = (p.top + p.bottom) / 2;
-        const cap = closeFront ? Math.pow(smooth(u, -0.004, 0.13), 0.5) : 1;
+        const cap = carapace ? Math.pow(smooth(u, -0.004, 0.13), 0.5) : 1;
         const g = grow(u, t) * cap;
-        const x = p.half * Math.sign(Math.sin(phi)) * Math.pow(Math.abs(Math.sin(phi)), 2 / 2.3) * g;
-        const y = cy + (0.5 - t) * (p.top - p.bottom) * g;
+        const x = p.half * Math.sign(Math.sin(phi)) * Math.pow(Math.abs(Math.sin(phi)), 2 / 2.1) * g;
+        let y = cy + (0.5 - t) * (p.top - p.bottom) * g;
+        // The branchiostegites end in free edges; between them the sternum is recessed and carries the legs.
+        if (carapace) y += 0.026 * smooth(t, 0.9, 0.99) * smooth(1 - Math.abs(x) / p.half, 0.22, 0.5) * smooth(u, 0.22, 0.4);
         b.shell.vertex(V(x * L, y * L, (PIVOT - s) * L), s, 1 - t, [bone, bone, 0]);
       }
     }
@@ -255,8 +270,8 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
 
   // --- Internal organs, visible through translucent shells ------------------------------------
   const mid = surf(0.25, 0.42);
-  b.organ.ellipsoid(mid, V(0.031 * L, 0.041 * L, 0.066 * L), body, 0);
-  b.organ.ellipsoid(surf(0.19, 0.38), V(0.018 * L, 0.024 * L, 0.03 * L), body, 0.5);
+  b.organ.ellipsoid(mid, V(0.023 * L, 0.032 * L, 0.062 * L), body, 0);
+  b.organ.ellipsoid(surf(0.19, 0.38), V(0.014 * L, 0.019 * L, 0.028 * L), body, 0.5);
   b.organ.tube((u) => surf(0.31 + u * 0.54, 0.2), (u) => (0.0062 - 0.003 * u) * L * (1 + 0.25 * Math.sin(u * 60)), 60, 7, (u) => {
     const s = 0.31 + u * 0.54;
     let i = -1;
@@ -265,6 +280,14 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
     const next = Math.min(5, i + 1);
     return [abdomen[i], abdomen[next], 0.5 * smooth(s, ABDOMEN[i + 1] - 0.03, ABDOMEN[i + 1])];
   }, 1);
+
+  // Knead the organs into irregular lobes; the gut only gets slightly uneven.
+  for (let i = 0; i < b.organ.pos.length; i += 3) {
+    const [x, y, z] = [b.organ.pos[i] / L, b.organ.pos[i + 1] / L, b.organ.pos[i + 2] / L];
+    const lump = b.organ.uv[(i / 3) * 2 + 1] < 0.9 ? 1 : 0.25;
+    b.organ.pos[i + 1] += (Math.sin(z * 170 + x * 90) * 0.0045 + Math.sin(z * 71 - x * 130) * 0.006) * lump * L;
+    b.organ.pos[i] += Math.sin(z * 120 + y * 150) * 0.003 * lump * L;
+  }
 
   // --- Tail fan ---------------------------------------------------------------------------------
   const sideSign = (s: Side) => (s === 'L' ? 1 : -1);
@@ -283,10 +306,10 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   for (const s of SIDES) {
     const sx = sideSign(s);
     const from = surf(0.135, 0.42, sx * 0.35);
-    const to = V(sx * 0.034 * L, (surf(0.12, 0.3).y / L + 0.002) * L, (PIVOT - 0.112) * L);
+    const to = V(sx * 0.029 * L, (surf(0.12, 0.3).y / L + 0.002) * L, (PIVOT - 0.112) * L);
     b.shell.tube((u) => from.clone().lerp(to, u), (u) => (0.008 + 0.005 * u) * L, 5, 12, rigid(body));
     // Eye stalks take the shell color of the head.
-    for (let k = b.shell.uv.length - 6 * 12 * 2; k < b.shell.uv.length; k += 2) { b.shell.uv[k] = 0.13; b.shell.uv[k + 1] = 0.6; }
+    for (let k = b.shell.uv.length - (6 * 12 + 2) * 2; k < b.shell.uv.length; k += 2) { b.shell.uv[k] = 0.13; b.shell.uv[k + 1] = 0.6; }
     b.eye.ellipsoid(to.clone().add(V(sx * 0.004 * L, 0.001 * L, 0.002 * L)), V(0.0155 * L, 0.0162 * L, 0.0162 * L), body, 0, 18, 28);
   }
 
@@ -331,11 +354,19 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
   const R = def.legRadius * L;
   const bristle = (at: THREE.Vector3, dir: THREE.Vector3, len: number, bone: number) =>
     b.limb.tube((u) => at.clone().addScaledVector(dir, u * len), (u) => R * 0.13 * (1.05 - u), 1, 3, rigid(bone), 4);
-  const hipS = [0.215, 0.245, 0.28, 0.32, 0.355];
+  // Coxae sit side by side on the sternum, in the hind half of the carapace (measured on the reference photo).
+  const hipS = [0.262, 0.293, 0.325, 0.362, 0.392];
+  /** One podomere: slightly swollen at both articulations. uv.x runs 0..1 over each podomere. */
+  const podomere = (a: THREE.Vector3, z: THREE.Vector3, r0: number, r1: number, skin: Skin, tag: number) =>
+    b.limb.tube((u) => a.clone().lerp(z, u), (u) => {
+      const end = Math.exp(-((u / 0.07) ** 2)) + Math.exp(-(((1 - u) / 0.07) ** 2));
+      const round = Math.sqrt(Math.min(1, 0.25 + 12 * u)) * Math.sqrt(Math.min(1, 0.25 + 12 * (1 - u)));
+      return R * (r0 + (r1 - r0) * u + 0.13 * end) * round;
+    }, 14, 9, skin, tag);
   for (const s of SIDES) {
     const sx = sideSign(s);
     // Third maxilliped: hangs under the mouth and never quite stops moving.
-    const jaw = surf(0.185, 0.9, sx * 0.55);
+    const jaw = surf(0.2, 0.93, sx * 0.4);
     const mb = joint(jointName.maxilliped(s), body, jaw);
     const mPath = new THREE.CatmullRomCurve3([jaw, jaw.clone().add(V(sx * 0.012, -0.03, 0.03).multiplyScalar(L)), jaw.clone().add(V(sx * 0.004, -0.045, 0.085).multiplyScalar(L))]);
     b.limb.tube((u) => mPath.getPoint(u), (u) => R * (0.95 - 0.55 * u), 16, 7, rigid(mb), 0.5);
@@ -343,40 +374,61 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
 
     for (let pair = 1; pair <= LEG_PAIRS; pair++) {
       const claw = pair <= 2;
-      const hip = surf(hipS[pair - 1], 0.93, sx * 0.85);
+      const hip = surf(hipS[pair - 1], 1, sx * 0);
+      hip.x = sx * (claw ? 0.014 : 0.02) * L;
+      hip.y += 0.021 * L;
+      const w = pair - 3;
       const tip = claw
-        ? V(sx * (pair === 1 ? 0.028 : 0.05) * L, 0.004 * L, (PIVOT - (pair === 1 ? 0.135 : 0.165)) * L)
-        : V(sx * [0.125, 0.15, 0.13][pair - 3] * L, 0, (PIVOT - [0.185, 0.315, 0.45][pair - 3]) * L);
-      const upper = (claw ? 0.075 : 0.125) * L;
-      const lower = (claw ? 0.088 : 0.155) * L;
-      const k = knee(hip, tip, upper, lower, claw ? V(sx * 0.7, 0.15, 0.7) : V(sx, 0.75, [0.35, 0, -0.35][pair - 3]));
-      const ankle = k.clone().lerp(tip, claw ? 0.66 : 0.84);
+        ? V(sx * (pair === 1 ? 0.026 : 0.048) * L, 0.004 * L, (PIVOT - (pair === 1 ? 0.165 : 0.185)) * L)
+        : V(sx * [0.125, 0.155, 0.13][w] * L, 0, (PIVOT - [0.2, 0.335, 0.5][w]) * L);
+      // Upper = coxa…merus, lower = carpus + propodus + dactylus. The main knee is the merus–carpus joint.
+      const upper = (claw ? [0.068, 0.082][pair - 1] : [0.158, 0.148, 0.15][w]) * L;
+      const lower = (claw ? [0.078, 0.105][pair - 1] : [0.158, 0.16, 0.178][w]) * L;
+      const bend = claw ? V(sx * 0.6, 0.1, 0.8) : V(sx, 0.4, [0.5, 0.05, -0.45][w]);
+      const k = knee(hip, tip, upper, lower, bend);
+      const reach = tip.clone().sub(k);
+      const ankle = k.clone().addScaledVector(reach, claw ? [0.42, 0.55][pair - 1] : 0.83);
       const j1 = joint(jointName.leg(pair, s, 1), body, hip);
       const j2 = joint(jointName.leg(pair, s, 2), j1, k);
       const j3 = joint(jointName.leg(pair, s, 3), j2, ankle);
       joint(jointName.legTip(pair, s), j3, tip);
       const tag = pair * 0.1 + (sx > 0 ? 0 : 0.05);
-      const wide = claw ? 0.9 : 1;
-      // Swollen condyles at both ends of every podomere.
-      b.limb.tube((u) => hip.clone().lerp(k, u), (u) => R * wide * (1.15 - 0.32 * u + 0.16 * Math.exp(-(((u - 0.97) / 0.05) ** 2))), 18, 8, rigid(j1), tag);
-      b.limb.tube((u) => k.clone().lerp(ankle, u), (u) => R * wide * (0.86 - 0.3 * u + 0.14 * Math.exp(-(((u - 0.33) / 0.05) ** 2))), 18, 8, (u) => [j2, j1, 0.35 * Math.max(0, 1 - u * 12)], tag);
-      const fwd = tip.clone().sub(ankle).normalize();
+
+      // Coxa and basis drop from the sternum, the short ischium turns outwards, then the long merus.
+      const out = k.clone().sub(hip);
+      const sag = bend.clone().addScaledVector(out, -bend.dot(out) / out.lengthSq()).normalize();
+      const basis = hip.clone().addScaledVector(out, 0.13).addScaledVector(sag, -0.007 * L);
+      const ischium = hip.clone().addScaledVector(out, 0.34).addScaledVector(sag, -0.006 * L);
+      podomere(hip, basis, 1.45, 1.2, rigid(j1), tag);
+      podomere(basis, ischium, 1.05, 0.98, rigid(j1), tag + 0.01);
+      podomere(ischium, k, 1.0, 0.84, rigid(j1), tag + 0.02);
+      const fwd = reach.clone().normalize();
+      const lowSkin: Skin = (u) => [j2, j1, 0.3 * Math.max(0, 1 - u * 10)];
+
       if (claw) {
-        // Two spooned fingers, each ending in the brush used to sweep up biofilm.
+        // Carpus widens towards the chela (cup-shaped on the first pair, slender on the second).
+        podomere(k, ankle, pair === 1 ? 0.62 : 0.5, pair === 1 ? 1.15 : 0.85, lowSkin, tag + 0.03);
         const across = V(1, 0, 0).addScaledVector(fwd, -fwd.x).normalize();
+        const palm = ankle.clone().lerp(tip, 0.42);
+        podomere(ankle, palm, 1.1, 1.35, rigid(j3), tag + 0.04);
+        // Two spooned fingers, each ending in the brush used to sweep up biofilm.
         for (const f of [-1, 1]) {
-          const end = tip.clone().addScaledVector(across, f * R * 0.75);
-          const start = ankle.clone().addScaledVector(across, f * R * 0.3);
-          b.limb.tube((u) => start.clone().lerp(end, u), (u) => R * (0.72 + 0.35 * Math.sin(u * 2.6) - 0.5 * u), 8, 6, rigid(j3), tag);
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * Math.PI * 2;
-            const dir = fwd.clone().addScaledVector(across, Math.cos(a) * 0.45).add(V(0, 0, Math.sin(a) * 0.45)).normalize();
-            bristle(end.clone().addScaledVector(fwd, -R * 0.3), dir, 0.02 * L, j3);
+          const start = palm.clone().addScaledVector(across, f * R * 0.65);
+          const end = tip.clone().addScaledVector(across, f * R * 0.7);
+          b.limb.tube((u) => start.clone().lerp(end, u), (u) => R * (0.62 + 0.18 * Math.sin(u * 2.6) - 0.3 * u), 7, 6, rigid(j3), tag + 0.05);
+          for (let i = 0; i < 11; i++) {
+            const a = (i / 11) * Math.PI * 2;
+            const dir = fwd.clone().addScaledVector(across, Math.cos(a) * 0.4).add(V(0, 0, Math.sin(a) * 0.4)).normalize();
+            bristle(end.clone().addScaledVector(fwd, -R * 0.4), dir, 0.022 * L, j3);
           }
         }
       } else {
-        b.limb.tube((u) => ankle.clone().lerp(tip, u), (u) => R * (0.6 - 0.45 * u), 6, 6, rigid(j3), tag);
-        for (let i = 0; i < 5; i++) bristle(k.clone().lerp(ankle, 0.35 + i * 0.14), V(-sx * 0.5, -0.6, -0.4).normalize(), 0.01 * L, j2);
+        // Carpus and propodus meet at a slight angle; the propodus is about three times the dactylus.
+        const wrist = k.clone().addScaledVector(reach, 0.32).addScaledVector(sag, 0.007 * L);
+        podomere(k, wrist, 0.74, 0.76, lowSkin, tag + 0.03);
+        podomere(wrist, ankle, 0.68, 0.52, rigid(j2), tag + 0.04);
+        b.limb.tube((u) => ankle.clone().lerp(tip, u).addScaledVector(sag, Math.sin(u * Math.PI) * 0.0025 * L), (u) => R * (0.5 - 0.42 * u), 7, 6, rigid(j3), tag + 0.05);
+        for (let i = 0; i < 6; i++) bristle(wrist.clone().lerp(ankle, 0.1 + i * 0.16), fwd.clone().multiplyScalar(0.8).addScaledVector(sag, -0.6).normalize(), 0.008 * L, j2);
       }
     }
   }
@@ -387,7 +439,8 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
     const len = [0.07, 0.078, 0.078, 0.07, 0.056][pair - 1] * L;
     for (const s of SIDES) {
       const sx = sideSign(s);
-      const root = surf(sm, 0.95, sx * 0.75);
+      const root = surf(sm, 0.95, sx * 0.45);
+      root.y += 0.006 * L;
       const j = joint(jointName.pleopod(pair, s), abdomen[pair - 1], root);
       const along = V(sx * 0.12, -1, -0.5).normalize();
       b.limb.tube((u) => root.clone().addScaledVector(along, u * len * 0.42), (u) => R * (1.1 - 0.4 * u), 6, 7, rigid(j), 0.9);
@@ -404,7 +457,7 @@ export function buildAnatomy(def: SpeciesDef): Anatomy {
     const hang = Math.sin(((s - 0.4) / 0.29) * Math.PI);
     const side = (rand() * 2 - 1) * 0.8;
     const c = surf(s, 0.97, side);
-    c.x = side * 0.04 * L;
+    c.x = side * 0.034 * L;
     c.y -= (rand() * 0.034 * hang * (1 - side * side * 0.5) - 0.005) * L;
     let seg = 0;
     while (seg < 4 && s > ABDOMEN[seg + 1]) seg++;

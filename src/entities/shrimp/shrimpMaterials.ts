@@ -55,6 +55,11 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
   // Dark hairline where one plate's hind edge overlaps the next.
   const seam = ABDOMEN_EDGES.reduce((acc: any, e) => acc.add(smoothstep(0.0045, 0.0005, abs(s.sub(e)))), float(0)).clamp(0, 1);
 
+  // Thin free edges of the carapace and pleura hold no muscle and little pigment: they are the clearest part.
+  const margin = smoothstep(0.76, 0.96, t.add(mx_noise_float(q.mul(14)).mul(0.06)));
+
+  // Transmitted light is multiplied by the base color, so clear tissue needs a nearly white one. How milky
+  // it looks is set by the share that is not transmitted; pigment acts as a colored film in front.
   let color: any;
   let scatter: any;
   let transmission: any = null;
@@ -79,24 +84,25 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
     const luma = dot(photo, vec3(0.2126, 0.7152, 0.0722));
     const patch = n01(q, 13).mul(0.6).add(n01(q, 34).mul(0.4));
     // Layers of red chromatophores; gaps show paler, slightly orange tissue, most of it low on the flanks.
-    const cover = smoothstep(0.7, 0.42, patch.add(t.mul(0.3)).sub(grade.mul(0.42)).sub(pigmentGain.sub(1).mul(0.3)));
+    const cover = smoothstep(0.7, 0.42, patch.add(t.mul(0.3)).sub(grade.mul(0.36)).add(margin.mul(0.2)).sub(pigmentGain.sub(1).mul(0.3)));
     const speck = dots(120, 0.42).mul(0.55).add(dots(58, 0.4).mul(0.45));
-    const deep = mix(vec3(0.21, 0.006, 0.004), vec3(0.06, 0.002, 0.002), smoothstep(0.35, 0.68, n01(q, 21).mul(0.6).add(n01(q, 80).mul(0.4))));
-    const tissue = mix(vec3(0.34, 0.075, 0.035), vec3(0.3, 0.045, 0.015), luma.mul(3).clamp(0, 1));
+    const deep = mix(vec3(0.42, 0.012, 0.007), vec3(0.17, 0.004, 0.003), smoothstep(0.35, 0.68, n01(q, 21).mul(0.6).add(n01(q, 80).mul(0.4))));
+    const tissue = mix(vec3(0.86, 0.42, 0.28), vec3(0.8, 0.3, 0.14), luma.mul(3).clamp(0, 1));
     const red = deep.mul(luma.mul(1.7).add(0.62).clamp(0.55, 1.35));
     // Pale flecks on the back of the plates, as on the reference animals.
     const fleck = smoothstep(0.66, 0.8, n01(q, 90)).mul(smoothstep(0.85, 0.3, t)).mul(0.4);
-    color = mix(mix(tissue, red, cover.max(speck.mul(grade.mul(0.5).add(0.45)))), vec3(0.5, 0.2, 0.13), fleck).mul(float(1).sub(seam.mul(0.6)));
+    color = mix(mix(tissue, red, cover.max(speck.mul(grade.mul(0.5).add(0.45)))), vec3(0.7, 0.34, 0.24), fleck).mul(float(1).sub(seam.mul(0.6)));
     color = mix(color, color.mul(1.35).add(vec3(0.03, 0.006, 0.004)), rim);
-    transmission = float(0.4).sub(cover.mul(0.34)).sub(grade.mul(0.12)).mul(clarity).clamp(0, 1);
-    attenuation = vec3(0.9, 0.2, 0.12);
-    scatter = vec3(0.26, 0.015, 0.007);
+    transmission = float(0.96).sub(cover.mul(0.42)).sub(speck.mul(0.1)).sub(grade.mul(0.06)).sub(fleck.mul(0.8)).add(margin.mul(0.12)).mul(clarity).clamp(0, 1);
+    attenuation = vec3(0.95, 0.5, 0.36);
+    scatter = mix(vec3(0.05, 0.016, 0.008), vec3(0.24, 0.014, 0.007), cover);
     roughness = float(0.27).add(patch.mul(0.12));
-    const band = legBand(26).mul(grade.mul(0.5).add(0.5));
-    limbColor = mix(vec3(0.5, 0.2, 0.14), vec3(0.3, 0.009, 0.005), mix(band.max(grade.mul(0.45)), float(0.55), isFlagellum));
-    limbClear = float(0.6).sub(band.mul(0.45)).sub(isFlagellum.mul(0.3));
-    fanColor = mix(vec3(0.75, 0.38, 0.3), vec3(0.42, 0.02, 0.012), dots(75, 0.5).mul(0.6).add(grade.mul(0.35)));
-    fanClear = float(0.6).sub(grade.mul(0.3));
+    organ = viscera(vec3(0.022, 0.006, 0.004), vec3(0.2, 0.05, 0.01), vec3(0.018, 0.007, 0.004));
+    const band = legBand(8).mul(grade.mul(0.5).add(0.5));
+    limbColor = mix(vec3(0.88, 0.5, 0.38), vec3(0.45, 0.02, 0.01), mix(band.max(grade.mul(0.45)), float(0.55), isFlagellum));
+    limbClear = float(0.92).sub(band.mul(0.42)).sub(isFlagellum.mul(0.4));
+    fanColor = mix(vec3(0.92, 0.6, 0.5), vec3(0.55, 0.05, 0.03), dots(75, 0.5).mul(0.6).add(grade.mul(0.35)));
+    fanClear = float(0.86).sub(grade.mul(0.2));
     eggColor = mix(vec3(0.42, 0.24, 0.03), vec3(0.2, 0.17, 0.03), hash(tag.mul(913)));
   } else if (id === 'amano') {
     // Lateral rows of red-brown dashes; elongated (female) towards the belly, dot-like above.
@@ -113,29 +119,26 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
       return smoothstep(thick, thick * 0.55, d).mul(smoothstep(1 - density, 1.02 - density, hash(cell.mul(3.1).add(lane.mul(17.9)).add(seed.mul(77)))));
     };
     const flank = smoothstep(0.1, 0.2, t).mul(smoothstep(0.95, 0.85, t)).mul(smoothstep(0.12, 0.17, s)).mul(smoothstep(0.93, 0.88, s));
-    const dashes = row(7, 21, 0.27, 0.72, 0).max(row(12, 40, 0.24, 0.3, 0.5).mul(0.75)).mul(flank);
+    const dashes = row(7, 21, 0.27, 0.58, 0).max(row(12, 40, 0.24, 0.3, 0.5).mul(0.75)).mul(flank);
     const fine = dots(125, 0.3);
     const stripe = smoothstep(0.055, 0.02, t).mul(smoothstep(0.2, 0.3, s)); // pale dorsal line
     const brown = mix(vec3(0.095, 0.018, 0.007), vec3(0.03, 0.01, 0.007), n01(q, 15));
-    const body = mix(vec3(0.36, 0.36, 0.28), vec3(0.42, 0.35, 0.25), n01(q, 7));
-    const mark = dashes.max(fine.mul(0.55)).mul(pigmentGain).clamp(0, 1);
-    color = mix(mix(body, vec3(0.55, 0.5, 0.38), stripe.mul(0.5)), brown, mark).mul(float(1).sub(seam.mul(0.35)));
-    transmission = float(0.93).sub(stripe.mul(0.28)).sub(seam.mul(0.3)).sub(rim.mul(0.25)).mul(float(1).sub(mark.mul(0.92))).mul(clarity).clamp(0, 1);
-    attenuation = vec3(0.8, 0.76, 0.62);
-    scatter = vec3(0.16, 0.14, 0.08);
+    const body = mix(vec3(0.86, 0.95, 0.88), vec3(0.95, 0.93, 0.8), n01(q, 7));
+    const mark = dashes.max(fine.mul(0.7)).mul(pigmentGain).clamp(0, 1);
+    color = mix(mix(body, vec3(0.85, 0.72, 0.46), stripe.mul(0.6)), brown, smoothstep(0, 0.4, mark)).mul(float(1).sub(seam.mul(0.15)));
+    transmission = float(0.985).sub(smoothstep(0.35, 0.75, n01(q, 6)).mul(0.035)).sub(stripe.mul(0.22)).sub(seam.mul(0.04)).sub(rim.mul(0.1)).add(margin.mul(0.01)).mul(float(1).sub(smoothstep(0.35, 0.9, mark).mul(0.92))).mul(clarity).clamp(0, 1);
+    attenuation = vec3(0.86, 0.93, 0.84);
+    scatter = vec3(0.03, 0.034, 0.026);
     roughness = float(0.2);
     const joint = smoothstep(0.88, 0.98, along).add(smoothstep(0.1, 0.02, along)).mul(isLeg).clamp(0, 1);
-    limbColor = mix(mix(vec3(0.34, 0.33, 0.27), vec3(0.32, 0.11, 0.04), joint.mul(0.55).max(dots(85, 0.3).mul(0.7))), vec3(0.24, 0.09, 0.045), isFlagellum.mul(0.7));
-    limbClear = float(0.72).sub(joint.mul(0.35)).sub(isFlagellum.mul(0.35));
+    limbColor = mix(mix(vec3(0.9, 0.95, 0.93), vec3(0.62, 0.24, 0.08), joint.mul(0.55).max(dots(85, 0.3).mul(0.7))), vec3(0.24, 0.09, 0.045), isFlagellum.mul(0.7));
+    limbClear = float(0.89).sub(joint.mul(0.3)).sub(isFlagellum.mul(0.45));
     // Dark blotch near the end of each uropod.
-    fanColor = mix(vec3(0.4, 0.38, 0.3), vec3(0.1, 0.04, 0.02), dots(70, 0.32).mul(0.8).max(smoothstep(0.17, 0.08, vec2(along.sub(0.5), tag.sub(0.5).mul(0.5)).length()).mul(0.55)));
-    fanClear = float(0.72);
+    fanColor = mix(vec3(0.92, 0.94, 0.88), vec3(0.1, 0.04, 0.02), dots(70, 0.32).mul(0.8).max(smoothstep(0.17, 0.08, vec2(along.sub(0.5), tag.sub(0.5).mul(0.5)).length()).mul(0.55)));
+    fanClear = float(0.94);
     eggColor = mix(vec3(0.07, 0.075, 0.025), vec3(0.12, 0.09, 0.03), hash(tag.mul(913)));
 
-    const gut = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6 });
-    const guts = n01(q, 40);
-    gut.colorNode = mix(mix(vec3(0.035, 0.026, 0.012), vec3(0.09, 0.065, 0.025), guts), vec3(0.16, 0.1, 0.045), smoothstep(0.4, 0.5, tag).mul(smoothstep(0.7, 0.6, tag)));
-    organ = gut;
+    organ = viscera(vec3(0.012, 0.011, 0.006), vec3(0.085, 0.06, 0.02), vec3(0.016, 0.011, 0.005));
   } else {
     // Porcelain white with saturated red saddles; edges are irregular and individually different.
     const wob = mx_noise_float(q.mul(11)).mul(0.024).add(mx_noise_float(q.mul(37)).mul(0.012)).add(mx_noise_float(q.mul(95)).mul(0.007)).add(mx_noise_float(q.mul(230)).mul(0.007));
@@ -158,11 +161,14 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
     color = mix(mix(white, vec3(0.6, 0.12, 0.07), speck.mul(0.22).mul(smoothstep(0.55, 0.95, t))), red, m).mul(float(1).sub(seam.mul(0.3)));
     scatter = mix(vec3(0.28, 0.19, 0.14), vec3(0.36, 0.022, 0.016), m);
     roughness = float(0.26).add(n01(q, 30).mul(0.1));
-    const bandLeg = legBand(24);
-    limbColor = mix(mix(vec3(0.6, 0.46, 0.39), vec3(0.36, 0.018, 0.012), bandLeg.mul(0.75)), vec3(0.6, 0.2, 0.15), isFlagellum.mul(0.7));
-    limbClear = float(0.5).sub(bandLeg.mul(0.35)).sub(isFlagellum.mul(0.25));
-    fanColor = mix(vec3(0.55, 0.48, 0.43), vec3(0.32, 0.02, 0.015), smoothstep(0.45, 0.25, along.add(mx_noise_float(q.mul(50)).mul(0.15))).mul(0.85));
-    fanClear = float(0.42);
+    // Dense guanine-like white and red hide the body, but the edges and the belly line let light through.
+    transmission = margin.mul(0.5).add(m.mul(0.16)).add(0.06).add(rim.mul(0.12)).mul(clarity).clamp(0, 1);
+    attenuation = vec3(0.95, 0.78, 0.68);
+    const bandLeg = legBand(8);
+    limbColor = mix(mix(vec3(0.92, 0.8, 0.74), vec3(0.45, 0.025, 0.018), bandLeg.mul(0.75)), vec3(0.6, 0.2, 0.15), isFlagellum.mul(0.7));
+    limbClear = float(0.82).sub(bandLeg.mul(0.4)).sub(isFlagellum.mul(0.4));
+    fanColor = mix(vec3(0.9, 0.82, 0.76), vec3(0.42, 0.02, 0.015), smoothstep(0.45, 0.25, along.add(mx_noise_float(q.mul(50)).mul(0.15))).mul(0.85));
+    fanClear = float(0.75);
     eggColor = mix(vec3(0.24, 0.09, 0.03), vec3(0.14, 0.05, 0.02), hash(tag.mul(913)));
   }
 
@@ -187,10 +193,16 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
   shell.normalNode = bumpMap(n01(q, 60).mul(0.6).add(n01(q, 150).mul(0.4)), float(0.00035 * (SPECIES[id].length / 0.026)));
   if (transmission) {
     shell.transmissionNode = transmission;
-    shell.thicknessNode = float(SPECIES[id].length * 0.12).mul(facing.mul(0.85).add(0.15));
+    // Muscle scatters what shines through, hence a blurred rather than a lens-like view of the background.
+    const depth = SPECIES[id].length * 0.035;
+    shell.thicknessNode = float(depth).mul(facing.mul(0.85).add(0.15));
     shell.attenuationColorNode = attenuation;
-    shell.attenuationDistanceNode = float(SPECIES[id].length * 0.16).mul(clarity.max(0.05));
-    shell.iorNode = float(1.1); // tissue relative to the surrounding water
+    shell.attenuationDistanceNode = float(depth).mul(clarity.max(0.05));
+    shell.iorNode = float(1.25);
+    shell.roughnessNode = float(id === 'amano' ? 0.3 : 0.4);
+    shell.specularIntensity = 0.35;
+    shell.clearcoat = 0.6;
+    shell.clearcoatRoughness = 0.14;
   }
 
   const membrane = (c: any, clear: any, glow: any) => {
@@ -222,6 +234,15 @@ export function getShrimpMaterials(id: SpeciesId): ShrimpMaterials {
   const mats: ShrimpMaterials = { organ, shell, limb, fan, eye, eggs };
   cache.set(id, mats);
   return mats;
+}
+
+/** Opaque organs seen through the shell: hepatopancreas (tag 0), stomach (0.5) and gut (1). */
+function viscera(liver: THREE.Node<'vec3'>, stomach: THREE.Node<'vec3'>, gut: THREE.Node<'vec3'>) {
+  const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6 });
+  const tag: any = uv().y;
+  const grain = mx_noise_float((attribute('position', 'vec3') as any).mul(1500)).mul(0.35).add(1);
+  m.colorNode = mix(mix(liver, stomach, smoothstep(0.3, 0.5, tag)), gut, smoothstep(0.7, 0.9, tag)).mul(grain);
+  return m;
 }
 
 /** Hind margins of abdominal plates 1–6 in s. */

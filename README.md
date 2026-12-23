@@ -26,7 +26,7 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 
 - **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), reflective glass and water surface.
 - **Hardscape and plants** — individually instanced soil pellets, stones, driftwood, Vallisneria, hairgrass and willow moss, all procedural.
-- **Shrimp anatomy** — overlapping abdominal plates, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
+- **Shrimp anatomy** — overlapping abdominal plates, legs jointed from coxa to dactylus, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
 - **Shrimp motion** — feet stay planted until the body has moved on, claws pick at irregular intervals and carry food to the mouth, swimmerets beat in a metachronal wave, and antennae trail in the current. Shrimp walk in bursts, groom, climb stones, swim and escape backwards.
 - **Post-processing** — GTAO, bloom, TRAA and depth of field, switched by quality tier.
 - **Replaceable model** — drop a glTF at `public/assets/shrimp/cherry.glb` to replace the procedural cherry shrimp.
@@ -37,7 +37,7 @@ The scene uses three.js `WebGPURenderer` for real-time rendering through WebGPU,
 
 - **Water and glass:** Beer–Lambert absorption makes light fade and change color according to how far it travels through the water. Scattered light adds a subtle underwater tint, while reflective overlays provide glass and water-surface highlights. Procedural bump mapping gives the surface small ripples.
 - **Rocks, soil and wood:** soil is made of thousands of instanced pellets; noise functions generate their grit, mineral veins and wood grain. Physically based materials use roughness and surface normals to control how these surfaces catch the light.
-- **Shrimp:** each species has its own shell material. The cherry shrimp blends a photo-derived texture with procedural pigment, the Amano shrimp combines transmission and Beer–Lambert absorption over opaque internal organs, and the bee shrimp uses scattering without transmission. Patterns live in rest-pose space and vary per individual.
+- **Shrimp:** each species has its own shell material. The cherry shrimp blends a photo-derived texture with procedural pigment, the Amano shrimp is almost entirely transmissive, with opaque organs visible inside, and the bee shrimp is mostly opaque with clear shell margins. Patterns live in rest-pose space and vary per individual.
 - **Finishing effects:** GTAO adds contact shading, bloom softens bright highlights, and TRAA blends information across frames to reduce jagged edges. Depth of field adds camera-focus blur at the high quality tier. Neutral tone mapping converts the lighting into display colors.
 
 The quality tiers adjust shadows, particle counts and optional effects to balance detail with rendering cost. See [the rendering pipeline](src/post/pipeline.ts) and [materials](src/materials/) for the implementation.
