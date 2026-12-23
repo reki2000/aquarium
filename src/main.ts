@@ -6,6 +6,7 @@ import { QUALITY, TANK, type QualityTier } from './config';
 import { apparentPosition, createCaustics, underwaterFog, waterParams } from './materials/water';
 import { Terrain } from './sim/terrain';
 import { createTank } from './scene/tank';
+import { TankFrame } from './scene/frame';
 import { createHardscape } from './scene/hardscape';
 import { createPlants } from './scene/plants';
 import { setupLighting } from './scene/lighting';
@@ -46,7 +47,7 @@ function speciesCounts() {
   const total = read('shrimp');
   const counts = {} as Record<SpeciesId, number>;
   SPECIES_IDS.forEach((id, i) => {
-    const share = total === undefined ? SPECIES[id].defaultCount : Math.floor((total + SPECIES_IDS.length - 1 - i) / SPECIES_IDS.length);
+    const share = total === undefined ? Math.round(SPECIES[id].defaultCount * quality.shrimp) : Math.floor((total + SPECIES_IDS.length - 1 - i) / SPECIES_IDS.length);
     counts[id] = read(id) ?? share;
   });
   return counts;
@@ -80,6 +81,8 @@ async function main() {
 
   const terrain = new Terrain();
   scene.add(createTank());
+  const frame = new TankFrame();
+  scene.add(frame.group);
   const { group: hardscape, wood } = createHardscape(terrain, quality.granule);
   scene.add(hardscape);
   await loadingStage('Planting…');
@@ -96,7 +99,7 @@ async function main() {
 
   await loadingStage('Preparing the water and visual effects…');
   // ?post=off renders the scene directly (debugging / very old GPUs).
-  const pipeline = params.get('post') === 'off' ? null : createPipeline(renderer, scene, camera, lighting.top, quality);
+  const pipeline = params.get('post') === 'off' ? null : createPipeline(renderer, scene, camera, lighting.top, frame.overlay, quality);
 
   // --- Camera modes -----------------------------------------------------------
   type Mode = 'cinema' | 'orbit' | 'follow';
@@ -160,7 +163,7 @@ async function main() {
   for (const id of SPECIES_IDS) {
     const { label } = SPECIES[id];
     const counts = { [id]: colony.count(id) };
-    shrimpF.add(counts, id, 0, 30, 1).name(label).onFinishChange((n: number) => {
+    shrimpF.add(counts, id, 0, 60, 1).name(label).onFinishChange((n: number) => {
       colony.setCount(id, n);
       view.follow = 0;
       if (view.mode === 'follow' && !colony.shrimp.length) view.mode = 'orbit';
@@ -232,6 +235,7 @@ async function main() {
   });
   const refresh = (all: boolean) => {
     camera.updateMatrixWorld();
+    if (pipeline) frame.update(camera.position);
     updateDetail(camera, innerHeight * renderer.getPixelRatio());
     if (all || pacer.due('shadow')) lighting.top.shadow.needsUpdate = true;
     if (all || pacer.due('caustics')) renderCaustics();
@@ -254,7 +258,7 @@ async function main() {
     const elapsed = clock.getDelta();
     const dt = Math.min(elapsed, 1 / 20);
     // ?freeze keeps the shrimp still (inspection / screenshots) while rendering continues.
-    colony.update(frozen ? 0 : dt);
+    colony.update(frozen ? 0 : dt, camera.position);
 
     if (view.mode === 'follow') {
       const s = colony.shrimp[view.follow % colony.shrimp.length];

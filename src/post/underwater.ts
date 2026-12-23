@@ -86,9 +86,10 @@ export function lightShafts(depth: any, camera: THREE.PerspectiveCamera, lamp: T
 /**
  * Refraction at the glass and the water surface. Each view ray is bent by Snell's law where it enters the water and then
  * matched with the depth of the scene, which brings the interior closer and slightly separates the colors towards the sides.
+ * `frame` holds the parts of the tank in front of the water (see TankFrame), which stay as they are.
  * Returns a texture with the refracted color and, in alpha, the distance ahead of the camera for the depth of field.
  */
-export function refraction(color: any, depth: any, camera: THREE.PerspectiveCamera) {
+export function refraction(color: any, depth: any, frame: any, camera: THREE.PerspectiveCamera) {
   const space = cameraSpace(camera);
   // The bending follows a coarse, smoothed distance map: thin antennae and legs move with their surroundings
   // instead of breaking up where the depth jumps.
@@ -142,7 +143,7 @@ export function refraction(color: any, depth: any, camera: THREE.PerspectiveCame
         sin(a.y.mul(46).add(w.mul(1.1)).add(sin(a.x.mul(29).sub(w.mul(0.5))).mul(1.5))),
         sin(a.x.mul(38).sub(w.mul(0.9)).add(sin(a.y.mul(33).add(w.mul(0.7))).mul(1.5))).mul(0.6),
         sin(a.y.mul(41).sub(w.mul(0.8)).add(a.x.mul(17))),
-      ).mul(0.0045).mul(waterParams.shimmer).toVar();
+      ).mul(0.002).mul(waterParams.shimmer).toVar();
 
       // Slide along the bent ray until it meets the scene.
       const s = distanceMap.sample(at).r.sub(start).toVar();
@@ -162,7 +163,11 @@ export function refraction(color: any, depth: any, camera: THREE.PerspectiveCame
     });
     seen.assign(space.toWorld(at, depth.sample(at).r));
     const mid = color.sample(at);
-    return vec4(color.sample(red).r, mid.g, color.sample(blue).b, space.distanceAhead(seen));
+    const bentColor = vec4(color.sample(red).r, mid.g, color.sample(blue).b, space.distanceAhead(seen));
+    const part = frame.sample(uv()).toVar();
+    const share = max(part.b, 1e-4);
+    const tint = vec3(0.05, 0.16, 0.095).mul(max(part.r.div(share), 0)).add(0.006);
+    return mix(bentColor, vec4(tint, part.g.div(share)), part.b);
   });
   return rtt(pass(), null, null, { depthBuffer: false });
 }

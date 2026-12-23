@@ -42,7 +42,7 @@ export interface SpeciesDef {
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   // Compact, evenly arched, saturated red. Constant unhurried grazing with short hops.
   cherry: {
-    id: 'cherry', label: 'Red cherry', scientific: 'Neocaridina davidi', defaultCount: 9,
+    id: 'cherry', label: 'Red cherry', scientific: 'Neocaridina davidi', defaultCount: 20,
     length: 0.026, maleScale: 0.78,
     profile: [
       [0.095, 0.222, 0.196, 0.012], [0.12, 0.25, 0.183, 0.026], [0.16, 0.267, 0.158, 0.04], [0.23, 0.279, 0.126, 0.054],
@@ -54,7 +54,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   },
   // Nearly twice as long, straighter and slimmer; glassy. Restless, fast walker and strong swimmer.
   amano: {
-    id: 'amano', label: 'Amano (Yamato)', scientific: 'Caridina multidentata', defaultCount: 4,
+    id: 'amano', label: 'Amano (Yamato)', scientific: 'Caridina multidentata', defaultCount: 10,
     length: 0.044, maleScale: 0.76,
     profile: [
       [0.095, 0.202, 0.18, 0.011], [0.12, 0.226, 0.166, 0.024], [0.16, 0.242, 0.144, 0.036], [0.23, 0.256, 0.116, 0.049],
@@ -66,7 +66,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   },
   // Short, deep-bodied and porcelain-opaque. Slow, methodical grazer that seldom swims.
   bee: {
-    id: 'bee', label: 'Crystal red (bee)', scientific: 'Caridina cantonensis', defaultCount: 8,
+    id: 'bee', label: 'Crystal red (bee)', scientific: 'Caridina cantonensis', defaultCount: 16,
     length: 0.024, maleScale: 0.82,
     profile: [
       [0.095, 0.224, 0.194, 0.014], [0.12, 0.255, 0.18, 0.029], [0.16, 0.275, 0.153, 0.044], [0.23, 0.29, 0.12, 0.06],

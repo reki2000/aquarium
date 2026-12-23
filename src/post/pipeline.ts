@@ -38,7 +38,7 @@ export function updateFocus(camera: THREE.Camera, target: THREE.Vector3, auto: b
  * Scene → GTAO → light shafts → bloom → TRAA → refraction → DOF.
  * Tone mapping + sRGB happen in the pipeline's output transform.
  */
-export function createPipeline(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, lamp: THREE.SpotLight, q: QualitySettings) {
+export function createPipeline(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, lamp: THREE.SpotLight, frame: THREE.Scene, q: QualitySettings) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const buffers = mrt({ output, normal: vec4(packNormalToRGB(normalView) as any, 1), velocity: vec4(velocity as any, 0, 1) });
@@ -65,7 +65,7 @@ export function createPipeline(renderer: THREE.WebGPURenderer, scene: THREE.Scen
 
   // Refraction comes after the temporal pass: the motion vectors describe the scene before it is bent.
   const still = convertToTexture(traa(lit, depth, vel, camera));
-  const seen: any = refraction(still, depth, camera);
+  const seen: any = refraction(still, depth, pass(frame, camera, { samples: 4 }).getTextureNode(), camera);
   let out: any = vec4(seen.rgb, 1);
   if (q.dof) {
     const radius = postParams.bokehScale.mul(postParams.bokeh).mul(screenSize.y.div(720));

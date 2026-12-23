@@ -11,6 +11,9 @@ const _home = new Vector3();
 const _t = new Vector3();
 const _v = new Vector3();
 
+/** Share of each abdominal segment in arching the back; the sum of the tail's lift is near zero. */
+const ARCH = [0.9, 0.55, -0.1, -0.7, -0.95, -0.8];
+
 /** One walking leg: the foot stays planted in the world until the body has moved on, then steps. */
 interface Foot {
   pair: number;
@@ -34,12 +37,13 @@ interface Claw {
   spot: Vector3;
 }
 
-/** Procedural animation: planted-foot gait, claw picking, metachronal swimmerets, antenna sweeps, tail flip. */
+/** Procedural animation: planted-foot gait, claw picking, flexing abdomen, metachronal swimmerets, antenna sweeps, tail flip. */
 export class ShrimpRig {
   private t: number;
   private pleo = 0;
   private fanning = 0;
   private smoothTurn = 0;
+  private tail = 0;
   private feet: Foot[] = [];
   private claws: Claw[] = [];
   private started = false;
@@ -67,20 +71,27 @@ export class ShrimpRig {
     const walk = clamp(s.speed / s.def.behavior.walk, 0, 1) * (1 - s.swim);
     this.smoothTurn += (s.turnRate - this.smoothTurn) * Math.min(1, dt * 4);
     // Swimmerets idle in bouts on the ground and row in a tail-to-head wave while swimming.
-    const bout = smoothstep(0.2, 0.7, Math.sin(t * 0.37 + this.seed) + 0.35 * Math.sin(t * 0.91));
-    this.fanning += (Math.max(bout * 0.35, s.swim) - this.fanning) * Math.min(1, dt * 5);
-    this.pleo += (1.4 + 4.8 * s.swim) * TAU * dt;
+    const bout = smoothstep(-0.5, 0.3, Math.sin(t * 0.47 + this.seed * 5) + 0.45 * Math.sin(t * 1.13 + this.seed));
+    this.fanning += (Math.max(0.12 + bout * 0.5, s.swim) - this.fanning) * Math.min(1, dt * 5);
+    this.pleo += (2.6 + bout * 1.2 + 3.4 * s.swim) * (1 + 0.12 * Math.sin(t * 1.9 + this.seed)) * TAU * dt;
 
     const bob = Math.sin(t * 2.3 + this.seed) * 0.008 + Math.sin(t * 11 + this.seed) * 0.006 * walk;
     j.set(jointName.body, s.graze * 0.07 + bob - s.swim * 0.03, 0, Math.sin(t * 7.7 + this.seed) * 0.012 * walk);
 
+    // The abdomen is never still: it arches and stretches slowly, twitches now and then, follows turns like a tail
+    // and swings against the steps. Its front rises while the rear tucks under, which keeps the tail off the ground.
+    const own = this.seed * 9;
+    const twitch = Math.pow(Math.max(0, Math.sin(t * 0.61 + own * 1.7)), 24) * Math.sin(t * 13);
+    const arch = (0.09 + 0.115 * Math.sin(t * 0.83 + own) + 0.06 * Math.sin(t * 1.97 + own * 2) + 0.05 * s.graze * Math.sin(t * 2.9 + own) + 0.07 * twitch) * (1 - s.swim);
+    this.tail += (this.smoothTurn - this.tail) * Math.min(1, dt * 2);
     for (let i = 1; i <= ABDOMEN_SEGMENTS; i++) {
-      const breathe = Math.sin(t * 1.3 + i * 0.5) * 0.006;
-      const settle = -0.018 * (1 - s.swim) * (1 + 0.6 * Math.sin(t * 0.31 + this.seed));
-      const straight = 0.035 * s.swim + Math.sin(this.pleo * 0.5 - i * 0.7) * 0.008 * s.swim;
-      j.set(jointName.abdomen(i), breathe + settle + straight - s.flip * (i < 3 ? 0.42 : 0.62), clamp(this.smoothTurn * -0.035, -0.09, 0.09));
+      // Swimming: stretched out, with a wave running to the tail in time with every other stroke.
+      const stretch = 0.03 * s.swim + Math.sin(this.pleo * 0.25 - i * 0.75) * 0.045 * s.swim;
+      const turn = clamp((i < 3 ? this.smoothTurn : this.tail) * -0.075, -0.16, 0.16);
+      const swing = Math.sin(t * 0.71 + own - i * 0.5) * 0.022 + Math.sin(t * 7.7 + this.seed - i * 0.55) * 0.028 * walk + Math.sin(this.pleo * 0.25 - i * 0.6) * 0.02 * s.swim;
+      j.set(jointName.abdomen(i), ARCH[i - 1] * arch * (1 - s.flip) + stretch - s.flip * (i < 3 ? 0.42 : 0.62), turn + swing, swing * 0.4);
     }
-    j.set(jointName.telson, Math.sin(t * 0.9 + this.seed) * 0.04 - s.flip * 0.45);
+    j.set(jointName.telson, Math.sin(t * 0.9 + this.seed) * 0.06 - arch * 0.4 - s.flip * 0.45);
 
     for (const side of SIDES) {
       const sx = side === 'L' ? 1 : -1;
@@ -105,11 +116,15 @@ export class ShrimpRig {
       j.set(jointName.maxilliped(side), 0.12 * Math.sin(t * 9 + own) * (0.25 + 0.75 * s.graze), sx * 0.05 * Math.sin(t * 6 + own));
 
       for (let pair = 1; pair <= PLEOPOD_PAIRS; pair++) {
-        const ph = this.pleo + pair * 1.05;
-        // Fast power stroke backwards, slower recovery with the paddle folded forward.
-        const stroke = Math.sin(ph + 0.45 * Math.sin(ph));
-        const tuck = -2.7 * (1 - this.fanning); // folded against the belly at rest
-        j.set(jointName.pleopod(pair, side), tuck * 0.5 + 0.1 + stroke * (0.05 + 0.62 * this.fanning), 0, sx * 0.08 * this.fanning * Math.cos(ph));
+        const f = this.fanning;
+        const ph = this.pleo + pair * 0.95 + (side === 'L' ? 0 : 0.18);
+        // Fast power stroke backwards, slower recovery. The tip travels round a loop rather than to and fro:
+        // the paddle trails behind its stalk, folds up on the way forward and spreads sideways on the way back.
+        const stroke = Math.sin(ph + 0.5 * Math.sin(ph));
+        const trail = Math.sin(ph - 1.15 + 0.35 * Math.sin(ph));
+        const tuck = -1.35 * (1 - f) ** 1.6; // folded against the belly at rest
+        j.set(jointName.pleopod(pair, side), tuck + 0.1 + stroke * (0.06 + 0.6 * f), sx * 0.16 * f * Math.cos(ph), sx * (0.06 + 0.2 * f * Math.cos(ph - 0.4)));
+        j.set(jointName.paddle(pair, side), trail * (0.1 + 0.75 * f) - 0.2 * f, sx * 0.3 * f * Math.sin(ph - 0.6), sx * 0.22 * f * Math.cos(ph - 1));
       }
     }
 
