@@ -53,8 +53,20 @@ export const surfaceSlope = Fn(([xz]: [any]) => {
   ).mul(0.03);
 });
 
-/** Refraction fades out as the camera gets this close to the glass, so that crossing it does not jump. */
-export const PORT_FADE = 0.05;
+/** How much of the glass and surface optics apply to the current view (0 to 1); see `updateView`. */
+export const view = {
+  /** 0 in the water and close to the tank, where the picture is that of a diver, 1 from a distance. */
+  outside: uniform(0),
+  /** Bending of the picture. Also 0 where two panes, or a pane and the surface, would each show their own copy of the inside. */
+  bend: uniform(0),
+};
+
+/** Follow the camera. The optics fade in and out, so that nothing jumps while it moves. */
+export function updateView(camera: THREE.Vector3) {
+  const beyond = camera.toArray().map((c, i) => Math.max(WATER_BOX.min[i] - c, c - WATER_BOX.max[i], 0)).sort((a, b) => b - a);
+  view.outside.value = THREE.MathUtils.smoothstep(beyond[0], 0.08, 0.35);
+  view.bend.value = view.outside.value * (1 - THREE.MathUtils.smoothstep(beyond[1], 0, 0.1));
+}
 
 /** Where a point in the water appears to be, i.e. the point on the glass or surface that its light comes through. */
 export function apparentPosition(point: THREE.Vector3, camera: THREE.Vector3, out = new THREE.Vector3()) {
@@ -71,7 +83,7 @@ export function apparentPosition(point: THREE.Vector3, camera: THREE.Vector3, ou
   if (axis < 0) return out;
   const outside = Math.abs(p[axis] - c[axis]) * enter;
   const inside = Math.abs(p[axis] - c[axis]) * (1 - enter);
-  const n = 1 + 0.333 * waterParams.refraction.value * THREE.MathUtils.smoothstep(outside, 0, PORT_FADE);
+  const n = 1 + 0.333 * waterParams.refraction.value * view.bend.value;
   const lateral = point.clone().sub(camera).setComponent(axis, 0);
   const r = lateral.length();
   // Snell's law: bisect the crossing point.
@@ -212,7 +224,8 @@ export function createSurfaceMirrorMaterial() {
   const at = vec2(ndc.x.mul(0.5).add(0.5), float(0.5).sub(ndc.y.mul(0.5)));
   const edge = max(abs(ndc.x), abs(ndc.y));
   const image = viewportSharedTexture(at.clamp(0.002, 0.998)).rgb.mul(0.92);
-  m.colorNode = mix(image, vec3(0.3, 0.42, 0.35), smoothstep(0.9, 1.25, edge));
+  // Under water a plain bright surface is calmer than a second, broken-up picture of the plants.
+  m.colorNode = mix(vec3(0.3, 0.42, 0.35), image, smoothstep(1.25, 0.9, edge).mul(view.outside));
   // sin(48.6 deg) = 0.75: steeper views look out of the water through Snell's window.
   m.opacityNode = smoothstep(0.62, 0.77, length(d.xz)).mul(0.94);
   return m;
@@ -227,8 +240,9 @@ export function createWaterSurfaceMaterial() {
 export function createGlassMaterial() {
   const m = createReflectiveOverlayMaterial({ roughness: 0.015, darken: 0.035 });
   m.ior = 1.52;
-  // Keep the reflections of the bright room from washing out the view into the water.
-  m.specularIntensity = 0.3;
+  // Keep the reflections of the bright room from washing out the view into the water, and off close-ups altogether.
+  m.specularIntensityNode = view.outside.mul(0.3);
+  m.opacityNode = view.outside.mul(0.035);
   return m;
 }
 

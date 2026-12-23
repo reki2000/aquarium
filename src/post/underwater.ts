@@ -5,7 +5,7 @@ import {
   uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { WATER_BOX, type QualitySettings } from '../config';
-import { PORT_FADE, lightShaft, surfaceSlope, waterParams } from '../materials/water';
+import { lightShaft, surfaceSlope, view, waterParams } from '../materials/water';
 
 /** Conversions between screen and world for full-screen passes, where the built-in camera nodes refer to the quad. */
 function cameraSpace(camera: THREE.PerspectiveCamera) {
@@ -85,7 +85,8 @@ export function lightShafts(depth: any, camera: THREE.PerspectiveCamera, lamp: T
 
 /**
  * Refraction at the glass and the water surface. Each view ray is bent by Snell's law where it enters the water and then
- * matched with the depth of the scene, which brings the interior closer and slightly separates the colors towards the sides.
+ * matched with the depth of the scene, which brings the interior closer. Views from the water and through several panes at
+ * once are left alone (see `updateView`).
  * `frame` holds the parts of the tank in front of the water (see TankFrame), which stay as they are.
  * Returns a texture with the refracted color and, in alpha, the distance ahead of the camera for the depth of field.
  */
@@ -120,10 +121,8 @@ export function refraction(color: any, depth: any, frame: any, camera: THREE.Per
     const { near, far } = waterSpan(origin, dir);
     const enter = max(near.x, max(near.y, near.z)).toVar();
     const leave = min(far.x, min(far.y, far.z));
-    const red = at.toVar();
-    const blue = at.toVar();
 
-    If(leave.greaterThan(max(enter, 0)).and(len.greaterThan(enter)), () => {
+    If(view.bend.greaterThan(0).and(leave.greaterThan(max(enter, 0))).and(len.greaterThan(enter)), () => {
       const outside = step(0, enter).toVar();
       const start = max(enter, 0).toVar();
       const entry = origin.add(dir.mul(start)).toVar();
@@ -131,10 +130,8 @@ export function refraction(color: any, depth: any, frame: any, camera: THREE.Per
       const face = step(vec3(enter), near).toVar();
       const slope = surfaceSlope(entry.xz).mul(face.y);
       const normal = normalize(sign(dir).negate().mul(face).add(vec3(slope.x, 0, slope.y))).toVar();
-      const gap = abs(dot(entry.sub(origin), normal));
-      const bend = waterParams.refraction.mul(smoothstep(0, PORT_FADE, gap)).mul(outside).toVar();
-      const bent = (n: number) => mix(dir, refract(dir, normal, float(1).div(mix(float(1), float(n), bend))), outside);
-      const inner = bent(1.333).toVar();
+      const bend = waterParams.refraction.mul(view.bend).mul(outside).toVar();
+      const inner = mix(dir, refract(dir, normal, float(1).div(mix(float(1), float(1.333), bend))), outside).toVar();
 
       // Currents of slightly uneven temperature make the picture waver, more so the more water is looked through.
       const a = entry.add(dir.mul(0.06)).toVar();
@@ -143,7 +140,7 @@ export function refraction(color: any, depth: any, frame: any, camera: THREE.Per
         sin(a.y.mul(46).add(w.mul(1.1)).add(sin(a.x.mul(29).sub(w.mul(0.5))).mul(1.5))),
         sin(a.x.mul(38).sub(w.mul(0.9)).add(sin(a.y.mul(33).add(w.mul(0.7))).mul(1.5))).mul(0.6),
         sin(a.y.mul(41).sub(w.mul(0.8)).add(a.x.mul(17))),
-      ).mul(0.002).mul(waterParams.shimmer).toVar();
+      ).mul(0.002).mul(waterParams.shimmer).mul(view.bend).toVar();
 
       // Slide along the bent ray until it meets the scene.
       const s = distanceMap.sample(at).r.sub(start).toVar();
@@ -157,13 +154,10 @@ export function refraction(color: any, depth: any, frame: any, camera: THREE.Per
         s.assign(dot(seen.sub(entry), inner));
       });
       s.assign(s.clamp(0, limit));
-      red.assign(mirror(space.toScreen(entry.add(bent(1.3315).add(waver).mul(s)))));
       at.assign(mirror(space.toScreen(entry.add(inner.add(waver).mul(s)))));
-      blue.assign(mirror(space.toScreen(entry.add(bent(1.3355).add(waver).mul(s)))));
     });
     seen.assign(space.toWorld(at, depth.sample(at).r));
-    const mid = color.sample(at);
-    const bentColor = vec4(color.sample(red).r, mid.g, color.sample(blue).b, space.distanceAhead(seen));
+    const bentColor = vec4(color.sample(at).rgb, space.distanceAhead(seen));
     const part = frame.sample(uv()).toVar();
     const share = max(part.b, 1e-4);
     const tint = vec3(0.05, 0.16, 0.095).mul(max(part.r.div(share), 0)).add(0.006);

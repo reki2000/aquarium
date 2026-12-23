@@ -167,13 +167,18 @@ function leafMaterial({ dark, light, young, sway, roughness = 0.42, veins = 0, s
   m.thicknessAmbientNode = float(0.06);
   m.thicknessPowerNode = float(1.8);
   m.thicknessScaleNode = float(1.2);
-  const phase = positionWorld.x.mul(14).add(positionWorld.z.mul(9)).add(id.mul(1.6));
-  const wave = sin(time.mul(0.75).add(phase)).add(sin(time.mul(1.27).add(phase.mul(1.9))).mul(0.4));
-  const bend: any = reach.mul(reach).mul(sway).mul(wave);
+  // The filter current: swells that roll through the tank, and each leaf's own flutter, both running up the plant.
+  const phase: any = positionLocal.x.mul(9).add(positionLocal.z.mul(6));
+  const lag = reach.mul(1.3);
+  const swell = sin(time.mul(0.95).sub(phase).sub(lag)).mul(sin(time.mul(0.23).sub(phase.mul(0.4))).mul(0.3).add(0.7));
+  const flutter = sin(time.mul(id.mul(0.9).add(1.7)).add(id.mul(40)).sub(lag.mul(1.6)));
+  const pull = reach.mul(reach).mul(sway);
+  const bend: any = pull.mul(swell.add(flutter.mul(0.35)).add(0.25));
+  const cross: any = pull.mul(sin(time.mul(0.71).add(id.mul(25)).sub(lag)).mul(0.4).add(swell.mul(0.25)));
   // Leaves that reach the glass or the surface lie against it, each at its own small distance.
   const gap = id.mul(0.005).add(0.0015);
   const room = vec3(TANK.width / 2, TANK.waterLevel, TANK.depth / 2).sub(gap);
-  m.positionNode = clamp(positionLocal.add(vec3(bend, 0, bend.mul(0.45))), vec3(room.x.negate(), 0, room.z.negate()), room);
+  m.positionNode = clamp(positionLocal.add(vec3(bend, abs(bend).mul(-0.2), cross)), vec3(room.x.negate(), 0, room.z.negate()), room);
   return m;
 }
 
@@ -253,7 +258,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
     for (let k = 0; k < leaves; k++) ribbons.push(place(x, terrain.height(x, z) - 0.003, z, inward(x, z), between(0.02, 0.14), between(0.0042, 0.0074), between(0.13, 0.27)));
   }
   const ribbon: LeafShape = { arch: 0.16, fold: 0.05, width: (u) => Math.min(1, 0.55 + u * 2) * Math.sqrt(Math.max(0, 1 - u ** 6)) + 0.02 };
-  plant('vallisneria', [leaf(18, 2, ribbon), leaf(9, 1, ribbon)], leafMaterial({ dark: [0.025, 0.075, 0.012], light: [0.1, 0.2, 0.03], sway: 0.012 }), ribbons, 0.05, 0.28, true);
+  plant('vallisneria', [leaf(18, 2, ribbon), leaf(9, 1, ribbon)], leafMaterial({ dark: [0.025, 0.075, 0.012], light: [0.1, 0.2, 0.03], sway: 0.036 }), ribbons, 0.05, 0.28, true);
 
   // Rotala: dense bushes of stems along the back, taller towards the pane, with pink tips under the lamp.
   const stems: THREE.Matrix4[][] = [[], [], []];
@@ -271,7 +276,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
       stems[i % 3].push(place(x, terrain.height(x, z) - 0.004, z, inward(x, z), between(0, 0.13), h, h));
     }
   }
-  const rotala = leafMaterial({ dark: [0.04, 0.11, 0.016], light: [0.14, 0.26, 0.04], young: [0.34, 0.15, 0.075], sway: 0.005, shade: 0.4 });
+  const rotala = leafMaterial({ dark: [0.04, 0.11, 0.016], light: [0.14, 0.26, 0.04], young: [0.34, 0.15, 0.075], sway: 0.019, shade: 0.4 });
   stems.forEach((s, i) => plant('rotala', [rotalaGeometry(7 + i, true), rotalaGeometry(7 + i, false)], rotala, s, 0.012, 0.2, true));
 
   // Cryptocoryne: rosettes of wavy bronze-green leaves in the shade of wood and stones.
@@ -291,7 +296,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
     }
   }
   const lance: LeafShape = { arch: 0.42, fold: 0.22, ripple: 0.08, width: stalked(0.34, 0.21, 0.42) };
-  plant('cryptocoryne', [leaf(30, 6, lance), leaf(9, 2, { ...lance, ripple: 0 })], leafMaterial({ dark: [0.042, 0.082, 0.016], light: [0.135, 0.2, 0.042], sway: 0.003, veins: 13, shade: 0.35, roughness: 0.38 }), crypts, 0.045, 0.1, true);
+  plant('cryptocoryne', [leaf(30, 6, lance), leaf(9, 2, { ...lance, ripple: 0 })], leafMaterial({ dark: [0.042, 0.082, 0.016], light: [0.135, 0.2, 0.042], sway: 0.009, veins: 13, shade: 0.35, roughness: 0.38 }), crypts, 0.045, 0.1, true);
 
   // Anubias: leathery round leaves whose rootstock clings to the wood.
   const anubias: THREE.Matrix4[] = [];
@@ -318,7 +323,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
     }
   });
   const round: LeafShape = { arch: 0.6, fold: 0.16, ripple: 0.018, width: stalked(0.36, 0.4, 0.42) };
-  plant('anubias', [leaf(22, 6, round), leaf(8, 2, round)], leafMaterial({ dark: [0.016, 0.058, 0.01], light: [0.062, 0.15, 0.022], sway: 0.0012, veins: 15, roughness: 0.28, shade: 0.5 }), anubias, 0.03, 0.06, true);
+  plant('anubias', [leaf(22, 6, round), leaf(8, 2, round)], leafMaterial({ dark: [0.016, 0.058, 0.01], light: [0.062, 0.15, 0.022], sway: 0.0032, veins: 15, roughness: 0.28, shade: 0.5 }), anubias, 0.03, 0.06, true);
 
   // Hairgrass: a short lawn on both sides of the gravel path, thinning towards the shaded middle.
   const grass: THREE.Matrix4[] = [];
@@ -332,7 +337,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
     grass.push(place(x, terrain.height(x, z) - 0.002, z, rand() * 6.3, rand() * 0.45, between(0.0007, 0.0011), h));
   }
   const blade: LeafShape = { arch: 0.35, fold: 0.3, width: (u) => 1 - u * 0.75 };
-  plant('hairgrass', [leaf(5, 2, blade), leaf(2, 1, blade)], leafMaterial({ dark: [0.024, 0.072, 0.01], light: [0.11, 0.21, 0.03], sway: 0.0016, shade: 0.3 }), grass, 0.012, 0.02, false);
+  plant('hairgrass', [leaf(5, 2, blade), leaf(2, 1, blade)], leafMaterial({ dark: [0.024, 0.072, 0.01], light: [0.11, 0.21, 0.03], sway: 0.0034, shade: 0.3 }), grass, 0.012, 0.02, false);
 
   // Willow moss: overlapping fronds that grow outwards and droop.
   const moss: THREE.Matrix4[] = [];
@@ -370,7 +375,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
       frond(V(x, y - 0.001, z), V(0, 1, 0), between(0.004, 0.008));
     }
   }
-  plant('willow-moss', [mossGeometry(8), mossGeometry(4)], leafMaterial({ dark: [0.016, 0.058, 0.008], light: [0.085, 0.185, 0.024], sway: 0.0012, shade: 0.35 }), moss, 0.013, 0.01, false);
+  plant('willow-moss', [mossGeometry(8), mossGeometry(4)], leafMaterial({ dark: [0.016, 0.058, 0.008], light: [0.085, 0.185, 0.024], sway: 0.0024, shade: 0.35 }), moss, 0.013, 0.01, false);
   return { group, sights };
 }
 

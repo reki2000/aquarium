@@ -24,7 +24,7 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 
 ## Features
 
-- **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), and Snell refraction at the glass and the rippled surface. Seen from below, the surface mirrors the tank beyond the critical angle.
+- **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), and Snell refraction at the glass. Refraction fades out in the water, close to the glass and where several panes are in view, so close-ups stay free of doubled pictures.
 - **Light shafts** — beams scattered by the water, ray-marched against the lamp's shadow map so plants, wood and rocks cut into them.
 - **Suspended matter** — drifting dust and flakes that light up inside the beams, plus rising oxygen bubbles. Specks off the focal plane widen into lens bokeh.
 - **Planted aquascape** — five plant species (Vallisneria, Rotala, Cryptocoryne, Anubias on the wood, and a hairgrass lawn), cushions of willow moss, branching driftwood, stones, and a path of mixed river gravel through individually instanced soil pellets, all procedural.
@@ -76,7 +76,7 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 | `shrimp` | number | Total number, shared equally between the species |
 | `post` | `off` | Disable post-processing |
 
-The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics, light shafts, refraction, shimmer, particles, blur and lighting.
+The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics, light shafts, refraction, shimmer, particles, translucency and surface grain of the shrimp, blur and lighting.
 
 ## Custom shrimp model
 

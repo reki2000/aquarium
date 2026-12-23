@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
 import { Music } from './audio/music';
 import { QUALITY, TANK, type QualityTier } from './config';
-import { apparentPosition, createCaustics, underwaterFog, waterParams } from './materials/water';
+import { apparentPosition, createCaustics, underwaterFog, updateView, waterParams } from './materials/water';
 import { Terrain } from './sim/terrain';
 import { createTank } from './scene/tank';
 import { TankFrame } from './scene/frame';
@@ -171,6 +171,7 @@ async function main() {
     shrimpF.add({ watch: () => watch(id) }, 'watch').name(`▶ follow ${SPECIES[id].scientific}`);
   }
   shrimpF.add(shrimpLook.clarity, 'value', 0, 1.3).name('clarity');
+  shrimpF.add(shrimpLook.grain, 'value', 0, 3).name('surface grain');
   shrimpF.add(shrimpLook.pigment, 'value', 0, 2).name('pigment');
   const lightF = gui.addFolder('Light');
   lightF.add(lighting.top, 'intensity', 0, 30).name('top LED');
@@ -235,6 +236,7 @@ async function main() {
   });
   const refresh = (all: boolean) => {
     camera.updateMatrixWorld();
+    updateView(camera.position);
     if (pipeline) frame.update(camera.position);
     updateDetail(camera, innerHeight * renderer.getPixelRatio());
     if (all || pacer.due('shadow')) lighting.top.shadow.needsUpdate = true;
