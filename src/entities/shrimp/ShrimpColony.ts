@@ -22,6 +22,8 @@ export class Shrimp {
   readonly object: THREE.Object3D;
   private rig: ShrimpRig;
   private placed = false;
+  /** Time not yet passed on to the limbs. */
+  private pending = 0;
 
   constructor(
     readonly species: SpeciesId, readonly look: ShrimpIndividual, model: ShrimpRigTemplate, readonly brain: ShrimpBrain,
@@ -33,7 +35,8 @@ export class Shrimp {
     this.rig = new ShrimpRig(this.object, new JointSet(this.object, model.resolve), rand() * 100, modelLength, SPECIES[species].behavior.pickRate, rand);
   }
 
-  update(dt: number, terrain: Terrain, neighbours: readonly ShrimpBrain[]) {
+  /** `limbs` false moves the body only; the limbs catch up on the next call. */
+  update(dt: number, terrain: Terrain, neighbours: readonly ShrimpBrain[], limbs = true) {
     const b = this.brain;
     b.update(dt, neighbours);
 
@@ -55,7 +58,10 @@ export class Shrimp {
     this.object.quaternion.slerp(_q, this.placed ? Math.min(1, dt * 11) : 1);
     this.object.position.set(b.x, b.y, b.z);
     this.placed = true;
-    this.rig.update(dt, b, terrain);
+    this.pending += dt;
+    if (!limbs) return;
+    this.rig.update(this.pending, b, terrain);
+    this.pending = 0;
   }
 }
 
@@ -65,6 +71,7 @@ export class ShrimpColony {
   /** A user-supplied model replaces the cherry shrimp only. */
   private gltf: ShrimpRigTemplate | null = null;
   private rand = mulberry32(42);
+  private frame = 0;
 
   constructor(private terrain: Terrain) {
     this.group.name = 'shrimp-colony';
@@ -134,8 +141,13 @@ export class ShrimpColony {
     }
   }
 
-  update(dt: number) {
+  /** Seen from `viewer`, limbs of distant shrimp are too small to notice that they move on every other frame only. */
+  update(dt: number, viewer?: THREE.Vector3) {
     const brains = this.shrimp.map((s) => s.brain);
-    for (const s of this.shrimp) s.update(dt, this.terrain, brains);
+    this.frame++;
+    this.shrimp.forEach((s, i) => {
+      const near = !viewer || viewer.distanceTo(s.object.position) < s.brain.length * 14;
+      s.update(dt, this.terrain, brains, near || (this.frame + i) % 2 === 0);
+    });
   }
 }

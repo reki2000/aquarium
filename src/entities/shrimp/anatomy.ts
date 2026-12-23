@@ -91,7 +91,7 @@ class Builder {
   }
 
   /** Thin leaf (antennal scale, uropod, pleopod): `along` × `across` frame with a rounded outline. */
-  leaf(origin: THREE.Vector3, along: THREE.Vector3, across: THREE.Vector3, len: number, width: number, bone: number, bend = 0) {
+  leaf(origin: THREE.Vector3, along: THREE.Vector3, across: THREE.Vector3, len: number, width: number, bone: number, bend = 0, hinge = bone) {
     const base = this.pos.length / 3;
     const normal = V(0, 0, 0).crossVectors(along, across).normalize();
     const rows = this.steps(12, 5);
@@ -103,7 +103,8 @@ class Builder {
         const v = (k / (cols - 1)) * 2 - 1;
         const p = origin.clone().addScaledVector(along, u * len).addScaledVector(across, v * w * 0.5)
           .addScaledVector(normal, bend * len * u * u - width * 0.1 * v * v);
-        this.vertex(p, u, v * 0.5 + 0.5, [bone, bone, 0]);
+        // `hinge` carries the root, so that the leaf curves instead of turning as a stiff plate.
+        this.vertex(p, u, v * 0.5 + 0.5, [hinge, bone, smooth(u, 0, 0.75)]);
       }
     }
     this.stitch(base, rows, cols, false);
@@ -458,8 +459,9 @@ export function buildAnatomy(def: SpeciesDef, coarse = false): Anatomy {
       const along = V(sx * 0.12, -1, -0.5).normalize();
       b.limb.tube((u) => root.clone().addScaledVector(along, u * len * 0.42), (u) => R * (1.1 - 0.4 * u), 6, 7, rigid(j), 0.9);
       const base = root.clone().addScaledVector(along, len * 0.36);
-      b.fan.leaf(base, along, V(0.85, 0, 0.5 * sx).normalize(), len * 0.72, 0.027 * L, j, 0.12 * sx);
-      b.fan.leaf(base, V(-sx * 0.05, -1, -0.8).normalize(), V(0.85, 0, 0.3 * sx).normalize(), len * 0.6, 0.02 * L, j, 0.1 * sx);
+      const paddle = joint(jointName.paddle(pair, s), j, base);
+      b.fan.leaf(base, along, V(0.85, 0, 0.5 * sx).normalize(), len * 0.72, 0.027 * L, paddle, 0.12 * sx, j);
+      b.fan.leaf(base, V(-sx * 0.05, -1, -0.8).normalize(), V(0.85, 0, 0.3 * sx).normalize(), len * 0.6, 0.02 * L, paddle, 0.1 * sx, j);
     }
   }
 

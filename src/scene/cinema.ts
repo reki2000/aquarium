@@ -27,16 +27,17 @@ export class Cinema {
   constructor(private terrain: Terrain, private colony: ShrimpColony, sights: Sights, private curtain: HTMLElement) {
     const shrimp = () => this.shrimp();
     this.scenes = [
-      () => this.overview(-0.42, 0.34, 0.2, 14),
+      () => this.overview(-0.3, 0.12, 0.17, 0.68, 11),
       shrimp,
       () => this.alongPath(),
       shrimp,
-      () => this.around(sights.anubias, 0.2, [-0.75, 0.25], [0.3, 0.14], 12),
+      () => this.around(sights.anubias, 0.105, [-0.75, 0.25], [0.3, 0.14], 11),
       shrimp,
-      () => this.around(new THREE.Vector3(0.085, 0.09, -0.04), 0.33, [0.75, 0.1], [0.12, 0.3], 13),
-      () => this.around(sights.moss, 0.15, [-0.3, 0.55], [-0.35, 0.05], 12),
+      () => this.around(new THREE.Vector3(0.05, 0.075, -0.01), 0.24, [0.6, -0.05], [0.12, 0.3], 12),
       shrimp,
-      () => this.overview(0.5, -0.1, 0.42, 13),
+      () => this.around(sights.moss, 0.075, [-0.3, 0.55], [-0.3, 0.05], 11),
+      shrimp,
+      () => this.overview(0.42, 0.05, 0.26, 0.6, 11),
     ];
   }
 
@@ -65,15 +66,15 @@ export class Cinema {
     this.curtain.style.opacity = String(shut * shut * (3 - 2 * shut));
   }
 
-  /** The whole tank from outside, in an arc between two angles. */
-  private overview(from: number, to: number, height: number, seconds: number): Shot {
+  /** Most of the tank from outside, in an arc between two angles. */
+  private overview(from: number, to: number, height: number, distance: number, seconds: number): Shot {
     return {
       seconds,
       frame: (t, _, camera, target) => {
         const a = mix(from, to, t);
-        // Step back on narrow screens so that the tank still fits.
-        const d = mix(1.02, 0.9, t) * Math.max(1, 1.45 / camera.aspect);
-        target.set(0, 0.135, 0);
+        // Step back on narrow screens so that enough of the tank fits.
+        const d = distance * mix(1, 0.88, t) * Math.max(1, 1.3 / camera.aspect);
+        target.set(0, 0.125, 0);
         camera.position.set(Math.sin(a) * d, height, Math.cos(a) * d);
       },
     };
@@ -98,10 +99,10 @@ export class Cinema {
     return {
       seconds: 14,
       frame: (t, _, camera, target) => {
-        const z = mix(0.2, 0.075, t);
+        const z = mix(0.165, 0.05, t);
         const ahead = z - 0.17;
-        camera.position.set(pathCenter(z) + mix(0.02, 0, t), this.terrain.height(0, Math.min(z, 0.14)) + mix(0.05, 0.034, t), z);
-        target.set(pathCenter(ahead) + 0.008, this.terrain.height(0, ahead) + mix(0.03, 0.045, t), ahead);
+        camera.position.set(pathCenter(z) + mix(0.02, 0, t), this.terrain.height(0, Math.min(z, 0.14)) + mix(0.036, 0.026, t), z);
+        target.set(pathCenter(ahead) + 0.008, this.terrain.height(0, ahead) + mix(0.02, 0.04, t), ahead);
       },
     };
   }
@@ -109,7 +110,7 @@ export class Cinema {
   /** Close-up of a shrimp in the open, the species taking turns. */
   private shrimp(): Shot {
     const all = this.colony.shrimp;
-    if (!all.length) return this.overview(-0.1, 0.4, 0.12, 10);
+    if (!all.length) return this.overview(-0.1, 0.4, 0.12, 0.6, 10);
     let pool: typeof all = [];
     while (!pool.length) {
       const id = SPECIES_IDS[this.species++ % SPECIES_IDS.length];
@@ -131,11 +132,11 @@ export class Cinema {
       frame: (t, dt, camera, target) => {
         at.lerp(star.object.position, 1 - Math.exp(-dt * 2.5));
         const a = middle + turn * mix(-0.4, 0.4, t);
-        const e = mix(0.5, 0.36, t);
-        const d = size * mix(4, 3.3, t) * Math.max(1, 1.2 / camera.aspect);
+        const e = mix(0.42, 0.26, t);
+        const d = size * mix(2.7, 2.05, t) * Math.max(1, 1.2 / camera.aspect);
         target.set(at.x, at.y + size * 0.15, at.z);
         camera.position.set(at.x + Math.sin(a) * Math.cos(e) * d, at.y + Math.sin(e) * d, at.z + Math.cos(a) * Math.cos(e) * d);
-        this.lift(camera, 0.02);
+        this.lift(camera, 0.012);
       },
     };
   }

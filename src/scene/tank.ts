@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { TANK } from '../config';
-import { createGlassEdgeMaterial, createGlassMaterial, createSurfaceMirrorMaterial, createWaterSurfaceMaterial } from '../materials/water';
+import { createGlassMaterial, createSurfaceMirrorMaterial, createWaterSurfaceMaterial } from '../materials/water';
 
 /** Rimless 60cm tank on a cabinet in a bright room. */
 export function createTank(): THREE.Group {
@@ -9,10 +9,11 @@ export function createTank(): THREE.Group {
   const { width: W, depth: D, height: H, glass: G, waterLevel } = TANK;
 
   const glass = createGlassMaterial();
-  const edge = createGlassEdgeMaterial();
+  // The edges belong to the frame (frame.ts).
+  const edge = new THREE.MeshBasicNodeMaterial({ visible: false });
   // BoxGeometry material order: +x, -x, +y, -y, +z, -z. Faces pointing along the pane's thin axis are edges.
   const pane = (w: number, h: number, d: number, x: number, y: number, z: number, thinAxis: 'x' | 'y' | 'z') => {
-    const mats = [edge, edge, edge, edge, edge, edge];
+    const mats: THREE.Material[] = [edge, edge, edge, edge, edge, edge];
     const axisIndex = { x: 0, y: 2, z: 4 }[thinAxis];
     mats[axisIndex] = glass;
     mats[axisIndex + 1] = glass;
@@ -30,17 +31,6 @@ export function createTank(): THREE.Group {
   const backscreen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardNodeMaterial({ color: 0x5f948a, roughness: 0.9 }));
   backscreen.position.set(0, H / 2, -D / 2 - G - 0.0005);
   group.add(backscreen);
-
-  // Black silicone beads in the vertical corners.
-  const silicone = new THREE.MeshPhysicalNodeMaterial({ color: 0x050607, roughness: 0.35, clearcoat: 0.6 });
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const bead = new THREE.Mesh(new THREE.BoxGeometry(0.004, H - 0.004, 0.004), silicone);
-      bead.position.set(sx * (W / 2 - 0.0015), H / 2, sz * (D / 2 - 0.0015));
-      bead.rotation.y = Math.PI / 4;
-      group.add(bead);
-    }
-  }
 
   const surface = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 1, 1), createWaterSurfaceMaterial());
   surface.rotation.x = -Math.PI / 2;

@@ -23,6 +23,8 @@ export const jointName = {
   leg: (pair: number, s: Side, i: number) => `leg_${pair}_${s}_${i}`,
   legTip: (pair: number, s: Side) => `leg_${pair}_${s}_tip`,
   pleopod: (pair: number, s: Side) => `pleopod_${pair}_${s}`,
+  /** Paddle of a swimmeret, hinged on its stalk. Optional. */
+  paddle: (pair: number, s: Side) => `paddle_${pair}_${s}`,
   uropod: (s: Side) => `uropod_${s}`,
   maxilliped: (s: Side) => `maxilliped_${s}`,
 };
@@ -35,7 +37,7 @@ export function allJointNames(): string[] {
     for (let i = 1; i <= ANTENNA_SEGMENTS; i++) names.push(jointName.antenna(s, i));
     for (let i = 1; i <= ANTENNULE_SEGMENTS; i++) names.push(jointName.antennule(s, i));
     for (let p = 1; p <= LEG_PAIRS; p++) for (let i = 1; i <= LEG_SEGMENTS; i++) names.push(jointName.leg(p, s, i));
-    for (let p = 1; p <= PLEOPOD_PAIRS; p++) names.push(jointName.pleopod(p, s));
+    for (let p = 1; p <= PLEOPOD_PAIRS; p++) names.push(jointName.pleopod(p, s), jointName.paddle(p, s));
   }
   return names;
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, float, hash, instanceIndex, mix, positionLocal, positionWorld, mx_noise_float, sin, smoothstep, time, uv, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, float, hash, instanceIndex, mix, positionLocal, positionWorld, mx_noise_float, sin, smoothstep, time, uv, vec3 } from 'three/tsl';
 import { TANK } from '../config';
 import type { Terrain } from '../sim/terrain';
 import { SimplexNoise, mulberry32 } from '../util/noise';
@@ -170,7 +170,10 @@ function leafMaterial({ dark, light, young, sway, roughness = 0.42, veins = 0, s
   const phase = positionWorld.x.mul(14).add(positionWorld.z.mul(9)).add(id.mul(1.6));
   const wave = sin(time.mul(0.75).add(phase)).add(sin(time.mul(1.27).add(phase.mul(1.9))).mul(0.4));
   const bend: any = reach.mul(reach).mul(sway).mul(wave);
-  m.positionNode = positionLocal.add(vec3(bend, 0, bend.mul(0.45)));
+  // Leaves that reach the glass or the surface lie against it, each at its own small distance.
+  const gap = id.mul(0.005).add(0.0015);
+  const room = vec3(TANK.width / 2, TANK.waterLevel, TANK.depth / 2).sub(gap);
+  m.positionNode = clamp(positionLocal.add(vec3(bend, 0, bend.mul(0.45))), vec3(room.x.negate(), 0, room.z.negate()), room);
   return m;
 }
 
@@ -229,6 +232,13 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
   const free = (x: number, z: number, gap = 0.004) =>
     inTank(x, z, gap) && terrain.surface(x, z) < terrain.height(x, z) + 0.002 && gravelPath(x, z) < 0
     && !terrain.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.radius);
+  /** Yaw of a leaf that leans into the open water rather than against the nearest panes. */
+  const inward = (x: number, z: number) => {
+    let [dx, dz] = [rand() - 0.5, rand() - 0.5];
+    if (TANK.width / 2 - Math.abs(x) < 0.07) dx = -Math.sign(x) * Math.abs(dx);
+    if (TANK.depth / 2 - Math.abs(z) < 0.05) dz = -Math.sign(z) * Math.abs(dz);
+    return Math.atan2(dx, dz);
+  };
   const count = (n: number) => Math.round(n * density);
 
   // Vallisneria: rosettes of long ribbons that fill the back corners and thin out along the back pane.
@@ -236,11 +246,11 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
   for (let i = 0; i < count(74); i++) {
     const right = i % 2 === 0;
     const spread = rand() ** 1.5;
-    const x = right ? 0.288 - spread * 0.12 : -0.288 + spread * 0.13;
+    const x = right ? 0.28 - spread * 0.12 : -0.28 + spread * 0.13;
     const z = -0.14 + rand() * (0.075 - spread * 0.05);
     if (!free(x, z, 0.008)) continue;
     const leaves = 6 + Math.floor(rand() * 5);
-    for (let k = 0; k < leaves; k++) ribbons.push(place(x, terrain.height(x, z) - 0.003, z, rand() * 6.3, between(0.02, 0.14), between(0.0042, 0.0074), between(0.13, 0.27)));
+    for (let k = 0; k < leaves; k++) ribbons.push(place(x, terrain.height(x, z) - 0.003, z, inward(x, z), between(0.02, 0.14), between(0.0042, 0.0074), between(0.13, 0.27)));
   }
   const ribbon: LeafShape = { arch: 0.16, fold: 0.05, width: (u) => Math.min(1, 0.55 + u * 2) * Math.sqrt(Math.max(0, 1 - u ** 6)) + 0.02 };
   plant('vallisneria', [leaf(18, 2, ribbon), leaf(9, 1, ribbon)], leafMaterial({ dark: [0.025, 0.075, 0.012], light: [0.1, 0.2, 0.03], sway: 0.012 }), ribbons, 0.05, 0.28, true);
@@ -258,7 +268,7 @@ export function createPlants(terrain: Terrain, wood: Branch[], density: number):
       const [x, z] = [b.x + Math.cos(a) * d * b.rx, b.z + Math.sin(a) * d * b.rz];
       if (!free(x, z, 0.008)) continue;
       const h = b.h * (1.08 - 0.4 * d * d) * (1 - (z - b.z) * 6) * between(0.85, 1.1);
-      stems[i % 3].push(place(x, terrain.height(x, z) - 0.004, z, rand() * 6.3, between(0, 0.13), h, h));
+      stems[i % 3].push(place(x, terrain.height(x, z) - 0.004, z, inward(x, z), between(0, 0.13), h, h));
     }
   }
   const rotala = leafMaterial({ dark: [0.04, 0.11, 0.016], light: [0.14, 0.26, 0.04], young: [0.34, 0.15, 0.075], sway: 0.005, shade: 0.4 });
