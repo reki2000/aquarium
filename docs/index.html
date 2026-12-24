@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Aqualium</title>
-    <style>html,body{background:#e8eee9;height:100%;margin:0;overflow:hidden}canvas{display:block}#status{color:#40564f;pointer-events:none;font:12px/1.4 system-ui,sans-serif;position:fixed;bottom:10px;left:12px}#licenses{color:#40564f;font:12px/1.4 system-ui,sans-serif;position:fixed;bottom:10px;right:12px}#curtain{opacity:0;pointer-events:none;background:#07110e;position:fixed;inset:0}#buttons{gap:8px;display:flex;position:fixed;bottom:34px;left:12px}#buttons button{color:#253d38;cursor:pointer;background:#e8eee9cc;border:1px solid #40564f55;border-radius:6px;padding:6px 12px;font:13px/1.4 system-ui,sans-serif}#buttons button[aria-pressed=false]{opacity:.75}#loading{z-index:2000;color:#253d38;text-align:center;background:#e8eee9;place-items:center;font:16px/1.6 system-ui,sans-serif;display:grid;position:fixed;inset:0}#loading[hidden]{display:none}#loading .panel{padding:24px}#loading h1{margin:12px 0;font-size:24px}#loading-message{margin:0}#loading-hint{color:#637b72;font-size:13px}#loading-spinner{border:3px solid #c7d8d1;border-top-color:#327d6b;border-radius:50%;width:28px;height:28px;animation:1s linear infinite spin;display:inline-block}#loading-spinner[hidden]{display:none}#loading-retry{color:#dce9ec;font:inherit;cursor:pointer;background:#16332e;border:1px solid #8cd8cb;border-radius:6px;padding:8px 18px}@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#loading-spinner{animation:none}}</style>
-    <script type="module" crossorigin src="./assets/index-BT5YSRTZ.js"></script>
+    <style>html,body{background:#e8eee9;height:100%;margin:0;overflow:hidden}canvas{display:block}#gpu{white-space:nowrap;text-overflow:ellipsis;cursor:pointer;background:0 0;border:0;max-width:calc(100vw - 24px);padding:4px 0;font:11px/1.4 system-ui,sans-serif;position:fixed;bottom:10px;right:12px;overflow:hidden}#gpu,.lil-gui.lil-root.lil-closed:not(.lil-transition)>.lil-title{color:#fff;text-shadow:0 0 3px #000a;opacity:.5;transition:opacity .2s}#gpu:hover,#gpu:focus-visible,.lil-gui.lil-root.lil-closed:not(.lil-transition)>.lil-title:hover,.lil-gui.lil-root.lil-closed:not(.lil-transition)>.lil-title:focus-visible{opacity:1}#gpu[hidden]{display:none}.lil-gui.lil-root{--width:290px;--background-color:#16211ee0;--title-background-color:#16332e;--widget-color:#35463f;--hover-color:#435850;--focus-color:#4d655c;--number-color:#8cd8cb}.lil-gui.lil-root.lil-auto-place{max-height:calc(100% - 36px)!important}.lil-gui.lil-root.lil-closed:not(.lil-transition){background:0 0;width:auto}.lil-gui.lil-root.lil-closed:not(.lil-transition)>.lil-title{background:0 0}.lil-gui.lil-root.lil-closed:not(.lil-transition)>.lil-title:before{display:none}.lil-gui .note{color:#a9bdb5;margin:2px 8px 6px;font-size:10px;line-height:1.4}#curtain{opacity:0;pointer-events:none;background:#07110e;position:fixed;inset:0}#loading{z-index:2000;color:#253d38;text-align:center;background:#e8eee9;place-items:center;font:16px/1.6 system-ui,sans-serif;display:grid;position:fixed;inset:0}#loading[hidden]{display:none}#loading .panel{padding:24px}#loading h1{margin:12px 0;font-size:24px}#loading-message{margin:0}#loading-hint{color:#637b72;font-size:13px}#loading-spinner{border:3px solid #c7d8d1;border-top-color:#327d6b;border-radius:50%;width:28px;height:28px;animation:1s linear infinite spin;display:inline-block}#loading-spinner[hidden]{display:none}#loading-retry{color:#dce9ec;font:inherit;cursor:pointer;background:#16332e;border:1px solid #8cd8cb;border-radius:6px;padding:8px 18px}@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#loading-spinner{animation:none}}</style>
+    <script type="module" crossorigin src="./assets/index-s40TFbPB.js"></script>
   </head>
   <body>
     <div id="loading" role="status" aria-live="polite" aria-atomic="true">
@@ -18,11 +18,6 @@
       </div>
     </div>
     <div id="curtain" aria-hidden="true"></div>
-    <div id="status"></div>
-    <div id="buttons">
-      <button id="cinema" type="button" aria-pressed="false">▷ Cinema off</button>
-      <button id="music" type="button" aria-pressed="false">♪ Music off</button>
-    </div>
-    <a id="licenses" href="./THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">Licenses &amp; credits</a>
+    <button id="gpu" type="button" title="Graphics hardware in use. Click to change." hidden></button>
   </body>
 </html>

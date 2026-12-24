@@ -7,12 +7,19 @@
     <style>
       html, body { margin: 0; height: 100%; background: #e8eee9; overflow: hidden; }
       canvas { display: block; }
-      #status { position: fixed; left: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; pointer-events: none; }
-      #licenses { position: fixed; right: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; }
+      #gpu { position: fixed; right: 12px; bottom: 10px; max-width: calc(100vw - 24px); padding: 4px 0; border: 0; background: none; font: 11px/1.4 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+      /* While idle, only faint lettering lies over the picture. */
+      #gpu, .lil-gui.lil-root.lil-closed:not(.lil-transition) > .lil-title { color: #fff; text-shadow: 0 0 3px #000a; opacity: 0.5; transition: opacity 0.2s; }
+      #gpu:hover, #gpu:focus-visible, .lil-gui.lil-root.lil-closed:not(.lil-transition) > .lil-title:hover, .lil-gui.lil-root.lil-closed:not(.lil-transition) > .lil-title:focus-visible { opacity: 1; }
+      #gpu[hidden] { display: none; }
+      /* Everything else is in one panel, which is just a small button while closed and stops above the note in the corner. */
+      .lil-gui.lil-root { --width: 290px; --background-color: #16211ee0; --title-background-color: #16332e; --widget-color: #35463f; --hover-color: #435850; --focus-color: #4d655c; --number-color: #8cd8cb; }
+      .lil-gui.lil-root.lil-auto-place { max-height: calc(100% - 36px) !important; }
+      .lil-gui.lil-root.lil-closed:not(.lil-transition) { width: auto; background: none; }
+      .lil-gui.lil-root.lil-closed:not(.lil-transition) > .lil-title { background: none; }
+      .lil-gui.lil-root.lil-closed:not(.lil-transition) > .lil-title::before { display: none; }
+      .lil-gui .note { margin: 2px 8px 6px; color: #a9bdb5; font-size: 10px; line-height: 1.4; }
       #curtain { position: fixed; inset: 0; background: #07110e; opacity: 0; pointer-events: none; }
-      #buttons { position: fixed; left: 12px; bottom: 34px; display: flex; gap: 8px; }
-      #buttons button { padding: 6px 12px; border: 1px solid #40564f55; border-radius: 6px; background: #e8eee9cc; color: #253d38; font: 13px/1.4 system-ui, sans-serif; cursor: pointer; }
-      #buttons button[aria-pressed='false'] { opacity: 0.75; }
       #loading { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #e8eee9; color: #253d38; font: 16px/1.6 system-ui, sans-serif; text-align: center; }
       #loading[hidden] { display: none; }
       #loading .panel { padding: 24px; }
@@ -37,12 +44,7 @@
       </div>
     </div>
     <div id="curtain" aria-hidden="true"></div>
-    <div id="status"></div>
-    <div id="buttons">
-      <button id="cinema" type="button" aria-pressed="false">▷ Cinema off</button>
-      <button id="music" type="button" aria-pressed="false">♪ Music off</button>
-    </div>
-    <a id="licenses" href="./THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">Licenses &amp; credits</a>
+    <button id="gpu" type="button" title="Graphics hardware in use. Click to change." hidden></button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

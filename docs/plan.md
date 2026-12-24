@@ -25,7 +25,7 @@
 | Soil, gravel, rocks and driftwood | Instanced soil pellets and gravel, procedural TSL materials and geometry | `src/materials/hardscape.ts`, `src/scene/hardscape.ts` |
 | Plants | Instanced leaves with translucent lighting and shader sway | `src/scene/plants.ts` |
 | Suspended matter | Instanced sprites (dust, flakes, bubbles) drifting with TSL, defocused per sprite | `src/entities/particles.ts` |
-| Light shafts and refraction | Screen-space passes: shadowed ray march; Snell's law matched with a smoothed distance map. The shimmer is exaggerated for effect | `src/post/underwater.ts` |
+| Light shafts and refraction | Screen-space passes: shadowed ray march; Snell's law matched with a smoothed distance map. Applied only to distant views through a single pane. The shimmer is exaggerated for effect | `src/post/underwater.ts` |
 | Shrimp | Per-species proportions and behavior (`species.ts`), procedural anatomy skinned to one skeleton (`anatomy.ts`), per-species SSS / transmission materials, planted-foot gait and a behavior state machine | `src/entities/shrimp/` |
 | Post-processing | GTAO → light shafts → Bloom → TRAA → refraction → DOF, selected by quality tier | `src/post/pipeline.ts` |
 

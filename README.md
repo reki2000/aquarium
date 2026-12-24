@@ -4,7 +4,7 @@ A photorealistic freshwater shrimp aquarium that runs in the browser, built with
 
 > **Live demo:** <https://reki2000.github.io/aquarium/>
 >
-> Open the link in a recent Chrome or Edge to see the aquarium running in your browser. Use the GUI in the top-right corner to change the camera, water and lighting, or add URL parameters such as `?quality=medium` on slower machines (see [URL parameters](#url-parameters)).
+> Open the link in a recent Chrome or Edge to see the aquarium running in your browser. Use the menu in the top-right corner to change the camera, water and lighting, or add URL parameters such as `?quality=medium` on slower machines (see [URL parameters](#url-parameters)).
 
 ![Overview of the tank](docs/images/overview.png)
 
@@ -24,14 +24,14 @@ Females are larger and more intensely colored, and some carry eggs. Click a shri
 
 ## Features
 
-- **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), and Snell refraction at the glass and the rippled surface. Seen from below, the surface mirrors the tank beyond the critical angle.
+- **Water optics** — Beer–Lambert absorption and scattering along the view ray through the water volume, procedural caustics projected from the top light (with slight RGB dispersion), and Snell refraction at the glass. Refraction fades out in the water, close to the glass and where several panes are in view, so close-ups stay free of doubled pictures.
 - **Light shafts** — beams scattered by the water, ray-marched against the lamp's shadow map so plants, wood and rocks cut into them.
 - **Suspended matter** — drifting dust and flakes that light up inside the beams, plus rising oxygen bubbles. Specks off the focal plane widen into lens bokeh.
 - **Planted aquascape** — five plant species (Vallisneria, Rotala, Cryptocoryne, Anubias on the wood, and a hairgrass lawn), cushions of willow moss, branching driftwood, stones, and a path of mixed river gravel through individually instanced soil pellets, all procedural.
-- **Cinema mode** — the app opens with a slow camera that drifts through eleven scenes: the tank, the gravel path, plants and stones up close, and shrimp of each species. Drag or zoom to take over; the button at the bottom left switches it on and off.
+- **Cinema mode** — the app opens with a slow camera that drifts through eleven scenes: the tank, the gravel path, plants and stones up close, and shrimp of each species. Drag or zoom to take over; the menu switches it back on.
 - **Shrimp anatomy** — overlapping abdominal plates, legs jointed from coxa to dactylus, toothed rostrum, stalked eyes, antennal scales, brushed claws, swimmerets, tail fan and egg clutches, skinned to one skeleton per individual.
 - **Shrimp motion** — feet stay planted until the body has moved on, claws pick at irregular intervals and carry food to the mouth, the abdomen arches, stretches and follows turns, two-jointed swimmerets beat in a metachronal wave, and antennae trail in the current. Shrimp walk in bursts, groom, climb stones, swim and escape backwards.
-- **Background music** — an endless ambient piece with pads, bell notes, murmuring water and bubbles, synthesized in the browser with Web Audio. It starts with the first click or key press; the button at the bottom left switches it off, and the choice is remembered.
+- **Background music** — an endless ambient piece with pads, bell notes, murmuring water and bubbles, synthesized in the browser with Web Audio. It starts with the first click or key press; the menu switches it off, and the choice is remembered.
 - **Post-processing** — GTAO, light shafts, bloom, TRAA, refraction and depth of field, switched by quality tier.
 - **Replaceable model** — drop a glTF at `public/assets/shrimp/cherry.glb` to replace the procedural cherry shrimp.
 
@@ -72,11 +72,14 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 | `adaptive` | `off` | Keep the full resolution. By default it is lowered in steps while the frame rate stays below about 40 fps |
 | `camera` | `cinema` (default) / `orbit` | Start with the cinema camera or the manual one. `freeze` and a system preference for reduced motion also start with the manual one |
 | `backend` | `webgl` | Force the WebGL2 backend |
+| `gpu` | `high-performance` / `low-power` / `software` | Ask the browser for this kind of GPU. Set by the menu |
 | `cherry`, `amano`, `bee` | number | Number of each species (defaults 20, 10, 16; fewer at low quality) |
 | `shrimp` | number | Total number, shared equally between the species |
 | `post` | `off` | Disable post-processing |
 
-The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics, light shafts, refraction, shimmer, particles, blur and lighting.
+The menu in the top-right corner holds all controls: camera, music and graphics hardware first, then folders with the number of each species, water turbidity and absorption, caustics, light shafts, refraction, shimmer, particles, translucency and surface grain of the shrimp, blur and lighting.
+
+The bottom-right corner names the graphics hardware in use. Click it to open the menu, where you can switch to another GPU, a software renderer or WebGL2. Browsers do not let a page list all GPUs, so it shows those they hand out on request; Chrome on Windows always offers the same one, which is chosen in the Windows graphics settings.
 
 ## Custom shrimp model
 

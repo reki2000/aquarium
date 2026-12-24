@@ -22,7 +22,7 @@ function save(key: string, value: string) {
 }
 
 /**
- * Background music with a button. Browsers only allow sound after a user gesture, so it starts with the first
+ * Background music with a switch. Browsers only allow sound after a user gesture, so it starts with the first
  * click, tap or key press unless it was switched off on an earlier visit.
  */
 export class Music {
@@ -33,14 +33,15 @@ export class Music {
   private timer = 0;
   private stopping = 0;
 
-  constructor(private button: HTMLButtonElement) {
+  /** Element of the switch, which decides for itself what a click on it means. */
+  control: HTMLElement | null = null;
+
+  constructor() {
     const stored = Number(load(VOLUME_KEY) ?? NaN);
     this.level = Number.isFinite(stored) ? Math.min(1, Math.max(0, stored)) : 0.6;
-    button.addEventListener('click', () => this.toggle());
     // Kept for good: some keys do not unlock sound, and phones may stop it for a call.
     const gesture = (e: Event) => {
-      // The button decides for itself what its own click means.
-      if (e.target instanceof Node && button.contains(e.target)) return;
+      if (e.target instanceof Node && this.control?.contains(e.target)) return;
       if (this.wanted && !document.hidden && this.ctx?.state !== 'running') this.play();
     };
     for (const type of ['pointerup', 'keydown']) addEventListener(type, gesture, true);
@@ -49,11 +50,22 @@ export class Music {
       if (document.hidden) this.pause(0);
       else if (this.wanted) this.play();
     });
-    this.show();
   }
 
-  get playing() {
+  private get playing() {
     return this.timer !== 0;
+  }
+
+  /** Whether it is playing. Setting it is remembered for later visits. */
+  get on() {
+    return this.playing;
+  }
+
+  set on(value: boolean) {
+    this.wanted = value;
+    save(ON_KEY, value ? 'on' : 'off');
+    if (value) this.play();
+    else this.pause(FADE);
   }
 
   get volume() {
@@ -64,13 +76,6 @@ export class Music {
     this.level = value;
     save(VOLUME_KEY, String(value));
     if (this.playing) this.fade(this.target, 0.1);
-  }
-
-  toggle() {
-    this.wanted = !this.playing;
-    save(ON_KEY, this.wanted ? 'on' : 'off');
-    if (this.wanted) this.play();
-    else this.pause(FADE);
   }
 
   /** Loudness is perceived roughly logarithmically. */
@@ -92,7 +97,6 @@ export class Music {
     queue();
     this.timer = window.setInterval(queue, 400);
     this.fade(this.target, FADE * 2);
-    this.show();
   }
 
   /** Suspending the context stops all audio processing; the music resumes where it was. */
@@ -102,7 +106,6 @@ export class Music {
     this.timer = 0;
     this.fade(0, fade);
     this.stopping = window.setTimeout(() => void this.ctx!.suspend(), fade * 1000 + 50);
-    this.show();
   }
 
   private fade(to: number, seconds: number) {
@@ -111,10 +114,5 @@ export class Music {
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(to, now + Math.max(0.02, seconds));
-  }
-
-  private show() {
-    this.button.textContent = this.playing ? '♪ Music on' : '♪ Music off';
-    this.button.setAttribute('aria-pressed', String(this.playing));
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { float, normalWorld, positionView, positionWorld, smoothstep, vec4 } from 'three/tsl';
 import { TANK } from '../config';
-import { createGlassEdgeMaterial } from '../materials/water';
+import { createGlassEdgeMaterial, view } from '../materials/water';
 
 /**
  * Glass edges and silicone beads of the tank. Parts that are seen directly, not through the water, are drawn in a
@@ -53,11 +53,12 @@ export class TankFrame {
     }
   }
 
-  /** Decide which parts are laid over the picture. From below the cabinet can hide them, so none are. */
+  /** Decide which parts are laid over the picture: from below none, as the cabinet can hide them. Close-ups ignore those in the way. */
   update(camera: THREE.Vector3) {
     for (const { inner, outer, direct } of this.parts) {
-      outer.visible = camera.y > 0 && direct(camera);
-      inner.visible = !outer.visible;
+      const near = direct(camera);
+      outer.visible = near && camera.y > 0 && view.outside.value > 0;
+      inner.visible = !near || (camera.y <= 0 && view.outside.value > 0);
     }
   }
 }
