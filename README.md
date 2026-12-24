@@ -72,11 +72,14 @@ Build assets use relative URLs so they work under the repository's GitHub Pages 
 | `adaptive` | `off` | Keep the full resolution. By default it is lowered in steps while the frame rate stays below about 40 fps |
 | `camera` | `cinema` (default) / `orbit` | Start with the cinema camera or the manual one. `freeze` and a system preference for reduced motion also start with the manual one |
 | `backend` | `webgl` | Force the WebGL2 backend |
+| `gpu` | `high-performance` / `low-power` / `software` | Ask the browser for this kind of GPU. Set by the menu in the bottom-right corner |
 | `cherry`, `amano`, `bee` | number | Number of each species (defaults 20, 10, 16; fewer at low quality) |
 | `shrimp` | number | Total number, shared equally between the species |
 | `post` | `off` | Disable post-processing |
 
 The GUI in the top-right corner controls the camera (orbit / follow a species), the number of each species, water turbidity and absorption, caustics, light shafts, refraction, shimmer, particles, translucency and surface grain of the shrimp, blur and lighting.
+
+The bottom-right corner names the graphics hardware in use. Click it to switch to another GPU, a software renderer or WebGL2. Browsers do not let a page list all GPUs, so it shows those they hand out on request; Chrome on Windows always offers the same one, which is chosen in the Windows graphics settings.
 
 ## Custom shrimp model
 

@@ -7,8 +7,18 @@
     <style>
       html, body { margin: 0; height: 100%; background: #e8eee9; overflow: hidden; }
       canvas { display: block; }
-      #status { position: fixed; left: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; pointer-events: none; }
+      #status { position: fixed; left: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; max-width: calc(100vw - 150px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
       #licenses { position: fixed; right: 12px; bottom: 10px; color: #40564f; font: 12px/1.4 system-ui, sans-serif; }
+      #gpu { position: fixed; right: 12px; bottom: 30px; max-width: min(calc(100vw - 250px), 420px); padding: 2px 0; border: 0; background: none; color: #40564f; font: 11px/1.4 system-ui, sans-serif; text-align: right; text-decoration: underline dotted; text-underline-offset: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+      #gpu-menu { position: fixed; right: 12px; bottom: 54px; z-index: 1500; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); padding: 6px; border: 1px solid #40564f55; border-radius: 8px; background: #e8eee9f2; color: #253d38; font: 13px/1.4 system-ui, sans-serif; }
+      #gpu[hidden], #gpu-menu[hidden] { display: none; }
+      #gpu-menu button { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      #gpu-menu button:hover, #gpu-menu button:focus-visible { background: #c7d8d1; }
+      #gpu-menu button[aria-pressed='true'] { font-weight: 600; }
+      #gpu-menu small { display: block; color: #55706a; font-weight: 400; }
+      #gpu-menu p { margin: 4px 8px; color: #55706a; font-size: 11px; }
+      /* The panel stops above the notes in the corner. */
+      .lil-gui.lil-root.lil-auto-place { max-height: calc(100% - 58px) !important; }
       #curtain { position: fixed; inset: 0; background: #07110e; opacity: 0; pointer-events: none; }
       #buttons { position: fixed; left: 12px; bottom: 34px; display: flex; gap: 8px; }
       #buttons button { padding: 6px 12px; border: 1px solid #40564f55; border-radius: 6px; background: #e8eee9cc; color: #253d38; font: 13px/1.4 system-ui, sans-serif; cursor: pointer; }
@@ -42,6 +52,8 @@
       <button id="cinema" type="button" aria-pressed="false">▷ Cinema off</button>
       <button id="music" type="button" aria-pressed="false">♪ Music off</button>
     </div>
+    <div id="gpu-menu" role="group" aria-label="Graphics hardware" hidden></div>
+    <button id="gpu" type="button" title="Graphics hardware in use. Click to switch." aria-expanded="false" aria-controls="gpu-menu" hidden></button>
     <a id="licenses" href="./THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">Licenses &amp; credits</a>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -12,6 +12,7 @@ import { createPlants } from './scene/plants';
 import { setupLighting } from './scene/lighting';
 import { Cinema } from './scene/cinema';
 import { updateDetail } from './scene/detail';
+import { gpuOptions, setupGpuMenu } from './util/gpu';
 import { FramePacer } from './util/pacing';
 import { ShrimpColony } from './entities/shrimp/ShrimpColony';
 import { SPECIES, SPECIES_IDS, type SpeciesId } from './entities/shrimp/species';
@@ -55,7 +56,7 @@ function speciesCounts() {
 
 async function main() {
   await loadingStage('Preparing the renderer…');
-  const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: params.get('backend') === 'webgl' });
+  const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: params.get('backend') === 'webgl', ...(await gpuOptions(params)) });
   renderer.setPixelRatio(quality.pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -253,6 +254,7 @@ async function main() {
   else renderer.render(scene, camera);
   await paintLoading();
   loading.hidden = true;
+  void setupGpuMenu(renderer, params).catch((e) => console.warn('[gpu] could not list the graphics hardware', e));
 
   renderer.setAnimationLoop((timestamp) => {
     if (!pacer.begin(timestamp)) return;
