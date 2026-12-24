@@ -1,3 +1,4 @@
+import type { Controller } from 'lil-gui';
 import type * as THREE from 'three/webgpu';
 
 /** The few parts of the WebGPU API used here; TypeScript's DOM library does not include them. */
@@ -9,7 +10,7 @@ interface Gpu { requestAdapter(options: object): Promise<Adapter | null> }
 const CHOICES = ['high-performance', 'low-power', 'software'] as const;
 type Choice = (typeof CHOICES)[number];
 
-interface Option { key: string; label: string; detail: string; go: (params: URLSearchParams) => void }
+interface Option { key: string; label: string; go: (params: URLSearchParams) => void }
 
 const request = async (choice?: Choice): Promise<Adapter | null> => {
   const gpu = (navigator as { gpu?: Gpu }).gpu;
@@ -36,7 +37,7 @@ const keyOf = (info: AdapterInfo) => [info.vendor, info.architecture, info.devic
 function nameOf(info: AdapterInfo) {
   const maker = NAMES[info.vendor ?? ''] ?? info.vendor ?? '';
   const name = info.description || [maker, info.architecture].filter(Boolean).join(' ') || 'Unknown GPU';
-  return isSoftware(info) ? `${name} (software)` : name;
+  return isSoftware(info) ? `${name} (software, slow)` : name;
 }
 
 /** Name of the GPU behind a WebGL context, usually the full product name. */
@@ -56,10 +57,9 @@ function probeWebgl() {
   return { ok: !!gl, name };
 }
 
-/** Shows the GPU in use on a small button, which opens a list of the others that the browser offers. */
-export async function setupGpuMenu(renderer: THREE.WebGPURenderer, params: URLSearchParams) {
+/** Fills the menu entry with the GPUs that the browser offers, and names the one in use in the corner of the page. */
+export async function setupGpuMenu(renderer: THREE.WebGPURenderer, params: URLSearchParams, entry: Controller, openMenu: () => void) {
   const button = document.getElementById('gpu') as HTMLButtonElement;
-  const menu = document.getElementById('gpu-menu')!;
   const backend = renderer.backend as unknown as { isWebGPUBackend?: boolean; device?: { adapterInfo?: AdapterInfo }; gl?: WebGL2RenderingContext };
   const onWebgpu = !!backend.isWebGPUBackend;
 
@@ -91,49 +91,32 @@ export async function setupGpuMenu(renderer: THREE.WebGPURenderer, params: URLSe
   }
   const options: Option[] = [...found].map(([key, { info, choice }]) => ({
     key,
-    label: label(info),
-    detail: isSoftware(info) ? 'WebGPU, very slow' : 'WebGPU',
+    label: `WebGPU · ${label(info)}`,
     go: (p) => { p.delete('backend'); p.set('gpu', choice); },
   }));
-  if (webgl.ok) options.push({ key: 'webgl', label: webgl.name || 'Unknown GPU', detail: 'WebGL2', go: (p) => { p.delete('gpu'); p.set('backend', 'webgl'); } });
+  if (webgl.ok) options.push({ key: 'webgl', label: `WebGL2 · ${webgl.name || 'Unknown GPU'}`, go: (p) => { p.delete('gpu'); p.set('backend', 'webgl'); } });
 
   const current = options.find((o) => o.key === used)!;
-  button.textContent = `${onWebgpu ? 'WebGPU' : 'WebGL2'} · ${current.label}`;
+  button.textContent = current.label;
   button.hidden = false;
 
-  for (const o of options) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.setAttribute('aria-pressed', String(o === current));
-    const detail = document.createElement('small');
-    detail.textContent = o === current ? `${o.detail}, in use` : o.detail;
-    item.append(o.label, detail);
-    item.addEventListener('click', () => {
-      if (o === current) return toggle(false);
-      // The whole scene lives on the GPU, so switching starts over.
-      const next = new URLSearchParams(location.search);
-      o.go(next);
-      location.search = next.toString();
-    });
-    menu.append(item);
-  }
-  const note = document.createElement('p');
-  note.textContent = hardware.length > 1
-    ? 'Switching reloads the page.'
-    : 'Switching reloads the page. A GPU that is missing here can only be chosen in the graphics settings of the system or browser.';
-  menu.append(note);
-
-  const toggle = (open: boolean) => {
-    menu.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-  };
-  button.addEventListener('click', () => toggle(!!menu.hidden));
-  addEventListener('pointerdown', (e) => {
-    if (!menu.contains(e.target as Node) && e.target !== button) toggle(false);
+  entry.options(Object.fromEntries(options.map((o) => [o.label, o.key])));
+  entry.setValue(used);
+  entry.onChange((key: string) => {
+    if (key === used) return;
+    // The whole scene lives on the GPU, so switching starts over.
+    const next = new URLSearchParams(location.search);
+    options.find((o) => o.key === key)!.go(next);
+    location.search = next.toString();
   });
-  addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || menu.hidden) return;
-    toggle(false);
-    button.focus();
+  const note = document.createElement('p');
+  note.className = 'note';
+  note.textContent = hardware.length > 1
+    ? 'Changing the graphics hardware reloads the page.'
+    : 'Changing this reloads the page. A GPU that is missing here can only be chosen in the graphics settings of the system or browser.';
+  entry.domElement.after(note);
+  button.addEventListener('click', () => {
+    openMenu();
+    entry.domElement.querySelector('select')?.focus();
   });
 }

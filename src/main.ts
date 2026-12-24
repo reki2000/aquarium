@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
 import { Music } from './audio/music';
-import { QUALITY, TANK, type QualityTier } from './config';
+import { QUALITY, type QualityTier } from './config';
 import { apparentPosition, createCaustics, underwaterFog, updateView, waterParams } from './materials/water';
 import { Terrain } from './sim/terrain';
 import { createTank } from './scene/tank';
@@ -23,7 +23,6 @@ import { createPipeline, postParams, updateFocus } from './post/pipeline';
 const params = new URLSearchParams(location.search);
 const tier = (params.get('quality') as QualityTier) ?? 'high';
 const quality = QUALITY[tier] ?? QUALITY.high;
-const status = document.getElementById('status')!;
 const frozen = params.has('freeze');
 const loading = document.getElementById('loading')!;
 const loadingMessage = document.getElementById('loading-message')!;
@@ -65,7 +64,6 @@ async function main() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   document.body.appendChild(renderer.domElement);
   await renderer.init();
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
   await loadingStage('Building the tank, substrate, rocks and driftwood…');
   const scene = new THREE.Scene();
@@ -106,14 +104,11 @@ async function main() {
   type Mode = 'cinema' | 'orbit' | 'follow';
   const view = { mode: 'orbit' as Mode, follow: 0, autoFocus: true };
   const cinema = new Cinema(terrain, colony, sights, document.getElementById('curtain')!);
-  const cinemaButton = document.getElementById('cinema') as HTMLButtonElement;
   const followOffset = new THREE.Vector3();
   const setMode = (mode: Mode) => {
     view.mode = mode;
     if (mode === 'cinema') cinema.start();
     else cinema.stop();
-    cinemaButton.textContent = mode === 'cinema' ? '▶ Cinema on' : '▷ Cinema off';
-    cinemaButton.setAttribute('aria-pressed', String(mode === 'cinema'));
     if (mode === 'follow') {
       const s = colony.shrimp[view.follow % colony.shrimp.length];
       if (!s) return;
@@ -126,7 +121,6 @@ async function main() {
   // ?camera=orbit starts with the manual camera; so do inspection (?freeze) and a preference for less motion.
   const still = frozen || matchMedia('(prefers-reduced-motion: reduce)').matches;
   setMode((params.get('camera') ?? (still ? 'orbit' : 'cinema')) === 'cinema' ? 'cinema' : 'orbit');
-  cinemaButton.addEventListener('click', () => setMode(view.mode === 'cinema' ? 'orbit' : 'cinema'));
 
   /** Follow the next individual of a species. */
   const watch = (id: SpeciesId) => {
@@ -140,10 +134,18 @@ async function main() {
     }
   };
 
-  // --- Debug GUI ---------------------------------------------------------------
-  const gui = new GUI({ title: 'Aqualium' });
-  const camF = gui.addFolder('Camera');
-  camF.add(view, 'mode', ['cinema', 'orbit', 'follow']).listen().onChange(setMode);
+  // --- Menu --------------------------------------------------------------------
+  // All controls are in this panel: the everyday ones first, then folders for fine tuning.
+  const gui = new GUI({ title: '☰ Menu', closeFolders: true });
+  gui.add(view, 'mode', ['cinema', 'orbit', 'follow']).name('camera').listen().onChange(setMode);
+  const music = new Music();
+  const musicSwitch = gui.add(music, 'on').name('music').listen();
+  music.control = musicSwitch.domElement;
+  gui.add(music, 'volume', 0, 1).name('music volume');
+  const graphics = gui.add({ gpu: '' }, 'gpu', { 'Detecting…': '' }).name('graphics');
+  const stats = { speed: '' };
+  gui.add(stats, 'speed').name('speed').listen().disable();
+  const camF = gui.addFolder('Focus');
   camF.add(view, 'autoFocus');
   camF.add(postParams.focusDistance, 'value', 0.02, 2).name('focus (m)').listen();
   camF.add(postParams.focalLength, 'value', 0.01, 1).name('focal range').listen();
@@ -179,11 +181,9 @@ async function main() {
   lightF.add(lighting.room, 'intensity', 0, 2).name('room');
   lightF.add(renderer, 'toneMappingExposure', 0.2, 3).name('exposure');
   lightF.add(postParams.aoStrength, 'value', 0, 1).name('AO');
-  const music = new Music(document.getElementById('music') as HTMLButtonElement);
-  gui.addFolder('Sound').add(music, 'volume', 0, 1).name('music volume');
-  // The panel would cover part of the picture.
-  if (view.mode === 'cinema') gui.close();
-  else gui.open();
+  gui.add({ open: () => window.open('./THIRD-PARTY-LICENSES.txt', '_blank', 'noopener') }, 'open').name('Licenses & credits');
+  // Open, it would cover part of the picture.
+  gui.close();
 
   const onResize = () => {
     camera.aspect = innerWidth / innerHeight;
@@ -254,7 +254,7 @@ async function main() {
   else renderer.render(scene, camera);
   await paintLoading();
   loading.hidden = true;
-  void setupGpuMenu(renderer, params).catch((e) => console.warn('[gpu] could not list the graphics hardware', e));
+  void setupGpuMenu(renderer, params, graphics, () => gui.open()).catch((e) => console.warn('[gpu] could not list the graphics hardware', e));
 
   renderer.setAnimationLoop((timestamp) => {
     if (!pacer.begin(timestamp)) return;
@@ -284,7 +284,7 @@ async function main() {
     debug.frames++;
     fpsTime += elapsed;
     if (fpsTime > 0.5) {
-      status.textContent = `${backend} · ${tier} · ${(frames / fpsTime).toFixed(0)} fps · ${SPECIES_IDS.map((id) => `${SPECIES[id].label} ${colony.count(id)}`).join(', ')} (${colony.source}) · tank ${TANK.width * 100}cm`;
+      stats.speed = `${(frames / fpsTime).toFixed(0)} fps, ${tier} quality`;
       frames = 0;
       fpsTime = 0;
       debug.ready = true;
@@ -302,5 +302,4 @@ main().catch((e) => {
   document.getElementById('loading-spinner')!.hidden = true;
   document.getElementById('loading-hint')!.hidden = true;
   loadingRetry.hidden = false;
-  status.textContent = `Failed to start: ${message}`;
 });
